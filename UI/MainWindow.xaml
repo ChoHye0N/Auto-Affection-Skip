@@ -3,35 +3,71 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.modernwpf.com/2019"
         xmlns:local="clr-namespace:UI"
+        xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         Icon="app.ico"
-        Title="Auto Affection Skip" Height="500" Width="360" MinHeight="500" MinWidth="360"
-        Background="#F3F7F8">
+        Title="Auto Affection Skip" Height="600" Width="400" MinHeight="500" MinWidth="360"
+        Background="White"
+        FontFamily="Malgun Gothic">
 
     <Window.Resources>
-        <!-- 포인트 컬러 설정 -->
-        <SolidColorBrush x:Key="Pink" Color="#fd8ca0"/>
-        <SolidColorBrush x:Key="DarkPink" Color="#e87a8e"/>
+        <!-- 색상 -->
+        <SolidColorBrush x:Key="Header" Color="#F790A6"/>
+        <SolidColorBrush x:Key="Sidebar" Color="#4A586E"/>
+        <SolidColorBrush x:Key="SidebarSelected" Color="#66758C"/>
+        <SolidColorBrush x:Key="Ink" Color="#2E3D52"/>
+        <SolidColorBrush x:Key="SubInk" Color="#8A94A3"/>
+        <SolidColorBrush x:Key="Line" Color="#E4E8ED"/>
+        <SolidColorBrush x:Key="Blue" Color="#4B8BC8"/>
+        <SolidColorBrush x:Key="Accent" Color="#F2819A"/>
 
-        <!-- 버튼 스타일 -->
-        <Style TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource Pink}"/>
-            <Setter Property="Foreground" Value="White"/>
+        <!-- 상단 아이콘: 저장소의 icon.svg를 벡터 도형으로 옮긴 것 (SVG를 바꾸면 여기도 갱신) -->
+        <DrawingImage x:Key="AppLogo">
+            <DrawingImage.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#FD8CA0">
+                        <GeometryDrawing.Geometry>
+                            <RectangleGeometry Rect="240,60,200,200" RadiusX="44" RadiusY="44"/>
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="White"
+                                     Geometry="M272.24,137.06 L287.76,107.94 Q300,85 326,85 L354,85 Q380,85 392.24,107.94 L407.76,137.06 Q420,160 407.76,182.94 L392.24,212.06 Q380,235 354,235 L326,235 Q300,235 287.76,212.06 L272.24,182.94 Q260,160 272.24,137.06 Z"/>
+                    <GeometryDrawing Geometry="M322,130 L365,160 L322,190">
+                        <GeometryDrawing.Pen>
+                            <Pen Brush="#FD8CA0" Thickness="16" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/>
+                        </GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+
+        <!-- 기본 버튼: 흰색 선택지 형태 -->
+        <Style x:Key="ChoiceButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#D5DBE3"/>
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                CornerRadius="12"
-                                BorderThickness="0">
+                        <Border x:Name="Body"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1,1,1,3"
+                                CornerRadius="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="{StaticResource DarkPink}"/>
+                                <Setter TargetName="Body" Property="Opacity" Value="0.85"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Body" Property="BorderThickness" Value="1,2,1,2"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Background" Value="#cccccc"/>
+                                <Setter TargetName="Body" Property="Opacity" Value="0.4"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -39,24 +75,38 @@
             </Setter>
         </Style>
 
-        <!-- 설정/홈(아이콘) 버튼 스타일: 현재 화면을 알 수 있도록 비활성화 시 흐리게 표시 -->
-        <Style x:Key="IconButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
+        <!-- 강조 버튼 -->
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ChoiceButtonStyle}">
+            <Setter Property="Background" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderBrush" Value="#D9677F"/>
             <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <!-- 왼쪽 탭 버튼: Tag가 True면 현재 화면 -->
+        <Style x:Key="SidebarButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Height" Value="58"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                CornerRadius="8"
-                                BorderThickness="0">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6"/>
+                        <Border x:Name="Body" Background="Transparent">
+                            <ContentPresenter x:Name="Icon" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#33FFFFFF"/>
+                                <Setter TargetName="Icon" Property="Opacity" Value="1"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.35"/>
+                                <Setter TargetName="Icon" Property="Opacity" Value="0.25"/>
+                            </Trigger>
+                            <Trigger Property="Tag">
+                                <!-- Tag는 object 형식이라 bool 값을 직접 지정해야 비교됨 -->
+                                <Trigger.Value>
+                                    <sys:Boolean>True</sys:Boolean>
+                                </Trigger.Value>
+                                <Setter TargetName="Body" Property="Background" Value="{StaticResource SidebarSelected}"/>
+                                <Setter TargetName="Icon" Property="Opacity" Value="1"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -64,73 +114,199 @@
             </Setter>
         </Style>
 
+        <!-- 화면 머리글 -->
+        <Style x:Key="PageTitleStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="16,12"/>
+        </Style>
+
         <!-- 리스트박스 -->
-        <Style x:Key="ChatListBoxStyle" TargetType="ListBox">
+        <Style x:Key="PlainListBoxStyle" TargetType="ListBox">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
         </Style>
 
+        <!-- 선택 강조 없이 내용만 보여주는 항목 -->
+        <Style x:Key="PlainItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 로그 수준에 따른 글자색 -->
+        <Style x:Key="LogMessageStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Level}" Value="Warning">
+                    <Setter Property="Foreground" Value="#B26A00"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="Error">
+                    <Setter Property="Foreground" Value="#C62828"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 진행 상황 말풍선: 프로그램은 왼쪽, 사용자의 시작/중지는 오른쪽 -->
+        <DataTemplate x:Key="ChatTemplate">
+            <Grid Margin="12,0,12,6">
+                <!-- 프로그램이 보낸 말풍선 -->
+                <Grid x:Name="Incoming">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="46"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Ellipse x:Name="Avatar" Width="38" Height="38" Fill="{Binding Fill, Source={x:Static local:ProfileImage.Instance}}"
+                             HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Hidden"/>
+
+                    <StackPanel Grid.Column="1" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M 6,0 L 0,4 L 6,8 Z" Fill="{StaticResource Sidebar}" VerticalAlignment="Top" Margin="0,9,0,0" x:Name="Tail"/>
+                            <Border x:Name="Bubble" Background="{StaticResource Sidebar}" CornerRadius="7" Padding="10,7" MaxWidth="200">
+                                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12.5" Foreground="White"/>
+                            </Border>
+                            <TextBlock Text="{Binding TimeText}" FontSize="9.5" Foreground="{StaticResource SubInk}"
+                                       VerticalAlignment="Bottom" Margin="5,0,0,1"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 사용자가 보낸 말풍선 -->
+                <StackPanel x:Name="Outgoing" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
+                    <TextBlock Text="{Binding TimeText}" FontSize="9.5" Foreground="{StaticResource SubInk}"
+                               VerticalAlignment="Bottom" Margin="0,0,5,1"/>
+                    <Border Background="{StaticResource Blue}" CornerRadius="7" Padding="10,7" MaxWidth="200">
+                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12.5" Foreground="White"/>
+                    </Border>
+                    <Path Data="M 0,0 L 6,4 L 0,8 Z" Fill="{StaticResource Blue}" VerticalAlignment="Top" Margin="0,9,0,0"/>
+                </StackPanel>
+            </Grid>
+
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsGroupStart}" Value="True">
+                    <Setter TargetName="Avatar" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="Warning">
+                    <Setter TargetName="Bubble" Property="Background" Value="#A86A12"/>
+                    <Setter TargetName="Tail" Property="Fill" Value="#A86A12"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Level}" Value="Error">
+                    <Setter TargetName="Bubble" Property="Background" Value="#B83A3A"/>
+                    <Setter TargetName="Tail" Property="Fill" Value="#B83A3A"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsUser}" Value="True">
+                    <Setter TargetName="Incoming" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Outgoing" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <!-- 메인 화면: MainScreenViewModel이 CurrentViewModel일 때 자동으로 선택됨 -->
         <DataTemplate DataType="{x:Type local:MainScreenViewModel}">
             <Grid>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- 로그 출력 부분 -->
-                <ListBox Grid.Row="0"
-                         ItemsSource="{Binding Logs}"
-                         Style="{StaticResource ChatListBoxStyle}"
-                         Margin="10"
-                         VirtualizingStackPanel.IsVirtualizing="False"
-                         local:ListBoxBehavior.AutoScrollToEnd="True">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Orientation="Horizontal" Margin="0,5">
-                                <!-- 프로필 아이콘 -->
-                                <Ellipse Width="35" Height="35" Fill="#ffd1dc" VerticalAlignment="Top" Margin="0,0,8,0"/>
+                <Border Grid.Row="0" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+                    <TextBlock Text="진행 상황" Style="{StaticResource PageTitleStyle}"/>
+                </Border>
 
-                                <!-- 말풍선 -->
-                                <Border Background="White" CornerRadius="0,15,15,15" Padding="12,8" MaxWidth="220">
-                                    <TextBlock Text="{Binding}"
-                                               TextWrapping="Wrap"
-                                               Foreground="#444444"
-                                               FontSize="12"
-                                               FontFamily="Malgun Gothic"/>
-                                </Border>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                    <!-- 아이템 선택 시 파란 배경 제거 -->
+                <!-- 아직 기록이 없을 때 안내 -->
+                <TextBlock Grid.Row="1" Text="시작을 누르면 진행 상황이 여기에 표시됩니다."
+                           Foreground="{StaticResource SubInk}" FontSize="12.5" TextWrapping="Wrap" TextAlignment="Center"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Progress.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <ListBox Grid.Row="1"
+                         ItemsSource="{Binding Progress}"
+                         ItemTemplate="{StaticResource ChatTemplate}"
+                         ItemContainerStyle="{StaticResource PlainItemStyle}"
+                         Style="{StaticResource PlainListBoxStyle}"
+                         Padding="0,10,0,4"
+                         VirtualizingStackPanel.IsVirtualizing="False"
+                         local:ListBoxBehavior.AutoScrollToEnd="True"/>
+
+                <UniformGrid Grid.Row="2" Columns="2" Margin="12,6,12,12">
+                    <Button Content="시작"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Command="{Binding StartCommand}"
+                            Margin="0,0,4,0"/>
+                    <Button Content="종료"
+                            Style="{StaticResource ChoiceButtonStyle}"
+                            Command="{Binding StopCommand}"
+                            Margin="4,0,0,0"/>
+                </UniformGrid>
+            </Grid>
+        </DataTemplate>
+
+        <!-- 로그 화면: LogScreenViewModel이 CurrentViewModel일 때 자동으로 선택됨 -->
+        <DataTemplate DataType="{x:Type local:LogScreenViewModel}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+                    <TextBlock Text="상세 로그" Style="{StaticResource PageTitleStyle}"/>
+                </Border>
+
+                <ListBox Grid.Row="1"
+                         ItemsSource="{Binding Logs}"
+                         Style="{StaticResource PlainListBoxStyle}"
+                         VirtualizingPanel.IsVirtualizing="True"
+                         VirtualizingPanel.ScrollUnit="Pixel"
+                         local:ListBoxBehavior.AutoScrollToEnd="True">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ListBoxItem">
-                                        <ContentPresenter />
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
+                            <Setter Property="MinHeight" Value="0"/>
+                            <Setter Property="Padding" Value="16,0"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                         </Style>
                     </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="0,5">
+                                <StackPanel>
+                                    <TextBlock Foreground="{StaticResource SubInk}" FontSize="10" FontFamily="Consolas">
+                                        <Run Text="{Binding DetailTimeText, Mode=OneWay}"/>
+                                        <Run Text="{Binding LevelText, Mode=OneWay}"/>
+                                        <Run Text="·"/>
+                                        <Run Text="{Binding Step, Mode=OneWay}"/>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="11"
+                                               Style="{StaticResource LogMessageStyle}"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
                 </ListBox>
 
-                <!-- 하단 컨트롤 영역 -->
-                <Border Grid.Row="1" Background="White" Padding="15,10" BorderBrush="#E0E0E0" BorderThickness="0,1,0,0">
-                    <UniformGrid Columns="2" Height="45">
-                        <Button Content="시작"
-                                Command="{Binding StartCommand}"
-                                IsEnabled="{Binding IsStartEnabled}"
-                                Margin="0,0,5,0"/>
-
-                        <Button Content="종료"
-                                Command="{Binding StopCommand}"
-                                Background="#A0A0A0"
-                                Margin="5,0,0,0"/>
-                    </UniformGrid>
-                </Border>
+                <UniformGrid Grid.Row="2" Columns="2" Margin="12,6,12,12">
+                    <Button Content="전체 복사" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CopyCommand}" Margin="0,0,4,0"/>
+                    <Button Content="지우기" Style="{StaticResource ChoiceButtonStyle}" Command="{Binding ClearCommand}" Margin="4,0,0,0"/>
+                </UniformGrid>
             </Grid>
         </DataTemplate>
 
@@ -138,51 +314,50 @@
         <DataTemplate DataType="{x:Type local:SettingsScreenViewModel}">
             <Grid>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <ScrollViewer Grid.Row="0" Margin="20" VerticalScrollBarVisibility="Auto">
+                <Border Grid.Row="0" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+                    <TextBlock Text="설정" Style="{StaticResource PageTitleStyle}"/>
+                </Border>
+
+                <ScrollViewer Grid.Row="1" Margin="16" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <TextBox Text="{Binding ThresholdText, UpdateSourceTrigger=PropertyChanged}"
-                                 ui:ControlHelper.Header="임계값 (일반)"
-                                 ui:ControlHelper.Description="일반 이미지 인식 정확도 (0.0 ~ 1.0, 기본 0.95)"/>
-
-                        <TextBox Text="{Binding ThresholdStrictText, UpdateSourceTrigger=PropertyChanged}"
-                                 Margin="0,16,0,0"
-                                 ui:ControlHelper.Header="임계값 (엄격)"
-                                 ui:ControlHelper.Description="오탐 방지용 정확도 (0.0 ~ 1.0, 기본 0.99)"/>
-
-                        <TextBox Text="{Binding DelayText, UpdateSourceTrigger=PropertyChanged}"
-                                 Margin="0,16,0,0"
-                                 ui:ControlHelper.Header="지연 시간 (ms)"
-                                 ui:ControlHelper.Description="매크로 루프 사이의 대기 시간 (기본 1000ms)"/>
-
-                        <TextBox Text="{Binding RetryCountText, UpdateSourceTrigger=PropertyChanged}"
-                                 Margin="0,16,0,0"
-                                 ui:ControlHelper.Header="응답 대기 재시도 횟수"
-                                 ui:ControlHelper.Description="메시지 응답을 기다리는 최대 횟수 (기본 5회)"/>
-
-                        <TextBox Text="{Binding PollIntervalText, UpdateSourceTrigger=PropertyChanged}"
-                                 Margin="0,16,0,0"
-                                 ui:ControlHelper.Header="응답 확인 간격 (ms)"
-                                 ui:ControlHelper.Description="메시지 응답을 기다리며 버튼을 확인하는 간격 (최소 100, 기본 1000ms)"/>
-
                         <ComboBox SelectedIndex="{Binding SelectedCaptureOption}"
-                                  Margin="0,16,0,0"
                                   HorizontalAlignment="Stretch"
                                   ui:ControlHelper.Header="화면 캡처 방식"
-                                  ui:ControlHelper.Description="화면이 검게 캡처되는 등 문제가 있을 때 전환해보세요">
+                                  ui:ControlHelper.Description="화면이 검게 캡처되면 전환해보세요">
                             <ComboBoxItem Content="BitBlt (기본)"/>
                             <ComboBoxItem Content="PrintWindow"/>
                         </ComboBox>
+
+                        <TextBlock Text="프로필 사진" Margin="0,24,0,4" Foreground="{StaticResource Ink}" FontSize="14"/>
+                        <TextBlock Text="진행 상황 말풍선 옆에 표시됩니다. 저장을 누르면 적용됩니다."
+                                   Foreground="{StaticResource SubInk}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Width="64" Height="64" Fill="{Binding ProfilePreview}" Margin="0,0,14,0"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <Button Content="이미지 선택" Style="{StaticResource ChoiceButtonStyle}" Height="32"
+                                        Command="{Binding SelectImageCommand}" Margin="0,0,0,6"/>
+                                <Button Content="기본값으로" Style="{StaticResource ChoiceButtonStyle}" Height="32"
+                                        Command="{Binding ResetImageCommand}"/>
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
                 </ScrollViewer>
 
-                <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="20">
-                    <Button Content="기본값 복원" Width="110" Height="32" Background="#A0A0A0" Command="{Binding ResetDefaultsCommand}" Margin="0,0,8,0"/>
-                    <Button Content="저장" Width="90" Height="32" Command="{Binding SaveCommand}" Margin="0,0,8,0"/>
-                    <Button Content="취소" Width="90" Height="32" Background="#A0A0A0" Command="{Binding CancelCommand}"/>
+                <StackPanel Grid.Row="2" Margin="12,6,12,12">
+                    <Button Content="저장" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveCommand}" Margin="0,0,0,6"/>
+                    <UniformGrid Columns="2">
+                        <Button Content="기본값 복원" Style="{StaticResource ChoiceButtonStyle}" Command="{Binding ResetDefaultsCommand}" Margin="0,0,4,0"/>
+                        <Button Content="취소" Style="{StaticResource ChoiceButtonStyle}" Command="{Binding CancelCommand}" Margin="4,0,0,0"/>
+                    </UniformGrid>
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -190,41 +365,49 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <!-- 상단 헤더 -->
-            <RowDefinition Height="50"/>
+            <!-- 상단 색 띠 -->
+            <RowDefinition Height="48"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <!-- 왼쪽 탭 -->
+            <ColumnDefinition Width="56"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
-        <!-- 상단 바 -->
-        <Border Grid.Row="0" Background="{StaticResource Pink}">
-            <Grid Height="45">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+        <Border Grid.Row="0" Grid.ColumnSpan="2" Background="{StaticResource Header}"/>
 
-                <Button Grid.Column="0"
-                        Style="{StaticResource IconButtonStyle}"
+        <!-- 아이콘의 중심은 왼쪽 탭 아이콘과 맞추고, 이름은 바로 옆에 붙임 -->
+        <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="13,0,0,0" VerticalAlignment="Center">
+            <Image Source="{StaticResource AppLogo}" Width="30" Height="30" VerticalAlignment="Center"/>
+            <TextBlock Text="Auto Affection Skip" FontFamily="Segoe UI" FontSize="17" FontWeight="Bold"
+                       Foreground="White" Margin="6,0,0,2" VerticalAlignment="Center"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Grid.Column="0" Background="{StaticResource Sidebar}">
+            <StackPanel>
+                <Button Style="{StaticResource SidebarButtonStyle}"
                         Command="{Binding NavigateToMainCommand}"
-                        IsEnabled="{Binding IsHomeNavEnabled}"
-                        ToolTip="홈"
-                        Margin="10,0,0,0">
-                    <ui:FontIcon Glyph="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="16"/>
+                        Tag="{Binding IsHomeSelected}"
+                        ToolTip="홈">
+                    <TextBlock Text="&#xE8BD;" FontFamily="Segoe MDL2 Assets" FontSize="22"/>
                 </Button>
-
-                <Button Grid.Column="2"
-                        Style="{StaticResource IconButtonStyle}"
+                <Button Style="{StaticResource SidebarButtonStyle}"
+                        Command="{Binding NavigateToLogCommand}"
+                        Tag="{Binding IsLogSelected}"
+                        ToolTip="로그">
+                    <TextBlock Text="&#xE8FD;" FontFamily="Segoe MDL2 Assets" FontSize="21"/>
+                </Button>
+                <Button Style="{StaticResource SidebarButtonStyle}"
                         Command="{Binding NavigateToSettingsCommand}"
-                        IsEnabled="{Binding IsSettingsNavEnabled}"
-                        ToolTip="설정"
-                        Margin="0,0,10,0">
-                    <ui:FontIcon Glyph="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="16"/>
+                        Tag="{Binding IsSettingsSelected}"
+                        ToolTip="설정 (매크로 실행 중에는 열 수 없음)">
+                    <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="21"/>
                 </Button>
-            </Grid>
+            </StackPanel>
         </Border>
 
         <!-- 현재 화면: CurrentViewModel의 실제 타입에 맞는 DataTemplate이 자동으로 적용됨 -->
-        <ContentControl Grid.Row="1" Content="{Binding CurrentViewModel}"/>
+        <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding CurrentViewModel}"/>
     </Grid>
 </Window>

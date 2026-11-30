@@ -1,8 +1,10 @@
 ﻿using System.ComponentModel;
-using System.Globalization;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Win32;
 
 namespace UI
 {
@@ -11,41 +13,6 @@ namespace UI
         public event EventHandler<AppSettings>? Saved;
         public event EventHandler? Cancelled;
 
-        private string _thresholdText;
-        public string ThresholdText
-        {
-            get => _thresholdText;
-            set { _thresholdText = value; OnPropertyChanged(); }
-        }
-
-        private string _thresholdStrictText;
-        public string ThresholdStrictText
-        {
-            get => _thresholdStrictText;
-            set { _thresholdStrictText = value; OnPropertyChanged(); }
-        }
-
-        private string _delayText;
-        public string DelayText
-        {
-            get => _delayText;
-            set { _delayText = value; OnPropertyChanged(); }
-        }
-
-        private string _retryCountText;
-        public string RetryCountText
-        {
-            get => _retryCountText;
-            set { _retryCountText = value; OnPropertyChanged(); }
-        }
-
-        private string _pollIntervalText;
-        public string PollIntervalText
-        {
-            get => _pollIntervalText;
-            set { _pollIntervalText = value; OnPropertyChanged(); }
-        }
-
         private int _selectedCaptureOption;
         public int SelectedCaptureOption
         {
@@ -53,79 +20,86 @@ namespace UI
             set { _selectedCaptureOption = value; OnPropertyChanged(); }
         }
 
+        // 프로필 사진은 저장을 눌러야 적용되므로, 그 전까지는 미리보기와 선택 내용만 보관
+        private string? _pendingImagePath;
+        private bool _pendingImageReset;
+
+        private Brush _profilePreview = ProfileImage.Instance.Fill;
+        public Brush ProfilePreview
+        {
+            get => _profilePreview;
+            private set { _profilePreview = value; OnPropertyChanged(); }
+        }
+
+        public ICommand SelectImageCommand { get; }
+        public ICommand ResetImageCommand { get; }
         public ICommand SaveCommand { get; }
         public ICommand CancelCommand { get; }
         public ICommand ResetDefaultsCommand { get; }
 
         public SettingsScreenViewModel(AppSettings current)
         {
-            _thresholdText = current.Threshold.ToString(CultureInfo.InvariantCulture);
-            _thresholdStrictText = current.ThresholdStrict.ToString(CultureInfo.InvariantCulture);
-            _delayText = current.DelayMs.ToString(CultureInfo.InvariantCulture);
-            _retryCountText = current.RetryCount.ToString(CultureInfo.InvariantCulture);
-            _pollIntervalText = current.PollIntervalMs.ToString(CultureInfo.InvariantCulture);
             _selectedCaptureOption = current.CaptureOption;
 
+            SelectImageCommand = new RelayCommand(_ => SelectImage());
+            ResetImageCommand = new RelayCommand(_ => ResetImage());
             SaveCommand = new RelayCommand(_ => Save());
             CancelCommand = new RelayCommand(_ => Cancelled?.Invoke(this, EventArgs.Empty));
             ResetDefaultsCommand = new RelayCommand(_ => ResetDefaults());
         }
 
-        // 입력창만 기본값으로 되돌림 (저장 버튼을 눌러야 반영됨)
+        private void SelectImage()
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "프로필 사진 선택",
+                Filter = "이미지 파일|*.png;*.jpg;*.jpeg;*.bmp"
+            };
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                ProfilePreview = ProfileImage.CreateFill(dialog.FileName);
+                _pendingImagePath = dialog.FileName;
+                _pendingImageReset = false;
+            }
+            catch (Exception ex)
+            {
+                ShowWarning($"이미지를 읽을 수 없습니다.\n{ex.Message}");
+            }
+        }
+
+        private void ResetImage()
+        {
+            ProfilePreview = ProfileImage.Default;
+            _pendingImagePath = null;
+            _pendingImageReset = true;
+        }
+
+        // 선택값만 기본값으로 되돌림 (저장 버튼을 눌러야 반영됨)
         private void ResetDefaults()
         {
-            var defaults = new AppSettings();
-            ThresholdText = defaults.Threshold.ToString(CultureInfo.InvariantCulture);
-            ThresholdStrictText = defaults.ThresholdStrict.ToString(CultureInfo.InvariantCulture);
-            DelayText = defaults.DelayMs.ToString(CultureInfo.InvariantCulture);
-            RetryCountText = defaults.RetryCount.ToString(CultureInfo.InvariantCulture);
-            PollIntervalText = defaults.PollIntervalMs.ToString(CultureInfo.InvariantCulture);
-            SelectedCaptureOption = defaults.CaptureOption;
+            SelectedCaptureOption = new AppSettings().CaptureOption;
+            ResetImage();
         }
+
+        private static void ShowWarning(string message)
+            => MessageBox.Show(message, "프로필 사진", MessageBoxButton.OK, MessageBoxImage.Warning);
 
         private void Save()
         {
-            if (!double.TryParse(ThresholdText, NumberStyles.Float, CultureInfo.InvariantCulture, out var threshold) ||
-                threshold < 0.0 || threshold > 1.0)
+            try
             {
-                MessageBox.Show("임계값(일반)은 0.0 ~ 1.0 사이의 숫자여야 합니다.", "입력 오류", MessageBoxButton.OK, MessageBoxImage.Warning);
+                if (_pendingImagePath != null) ProfileImage.Instance.Set(_pendingImagePath);
+                else if (_pendingImageReset) ProfileImage.Instance.Reset();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                ShowWarning($"프로필 사진을 저장하지 못했습니다.\n{ex.Message}");
                 return;
             }
 
-            if (!double.TryParse(ThresholdStrictText, NumberStyles.Float, CultureInfo.InvariantCulture, out var thresholdStrict) ||
-                thresholdStrict < 0.0 || thresholdStrict > 1.0)
-            {
-                MessageBox.Show("임계값(엄격)은 0.0 ~ 1.0 사이의 숫자여야 합니다.", "입력 오류", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            if (!int.TryParse(DelayText, out var delayMs) || delayMs < 0)
-            {
-                MessageBox.Show("지연 시간은 0 이상의 정수여야 합니다.", "입력 오류", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            if (!int.TryParse(RetryCountText, out var retryCount) || retryCount < 1)
-            {
-                MessageBox.Show("응답 대기 재시도 횟수는 1 이상의 정수여야 합니다.", "입력 오류", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            if (!int.TryParse(PollIntervalText, out var pollIntervalMs) || pollIntervalMs < 100)
-            {
-                MessageBox.Show("응답 확인 간격은 100 이상의 정수(ms)여야 합니다.", "입력 오류", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            var settings = new AppSettings
-            {
-                Threshold = threshold,
-                ThresholdStrict = thresholdStrict,
-                DelayMs = delayMs,
-                RetryCount = retryCount,
-                PollIntervalMs = pollIntervalMs,
-                CaptureOption = SelectedCaptureOption
-            };
+            var settings = new AppSettings { CaptureOption = SelectedCaptureOption };
 
             settings.Save();
             Saved?.Invoke(this, settings);

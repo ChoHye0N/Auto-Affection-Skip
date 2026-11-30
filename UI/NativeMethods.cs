@@ -30,5 +30,29 @@ namespace UI
         [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
         [return: MarshalAs(UnmanagedType.I1)]
         public static extern bool IsROIEnabled();
+
+        [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double GetRegionChange(int x, int y, int width, int height);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left, Top, Right, Bottom;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindowW(string className, string windowName);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+
+        // 로그 기록용 게임 화면 크기 (Core의 Initialize와 같은 창을 찾음)
+        public static (int Width, int Height)? GetGameClientSize()
+        {
+            var hWnd = FindWindowW("UnityWndClass", "Blue Archive");
+            if (hWnd == IntPtr.Zero || !GetClientRect(hWnd, out var rect)) return null;
+            return (rect.Right, rect.Bottom);
+        }
     }
 }

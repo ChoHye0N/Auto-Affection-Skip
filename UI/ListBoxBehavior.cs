@@ -21,6 +21,13 @@ namespace UI
         {
             if (d is not ListBox listBox || e.NewValue is not true) return;
 
+            // 화면을 전환해 다시 열었을 때도 최신 항목이 보이도록 이동
+            listBox.Loaded += (s, args) =>
+            {
+                if (listBox.Items.Count > 0)
+                    listBox.ScrollIntoView(listBox.Items[listBox.Items.Count - 1]);
+            };
+
             if (listBox.Items is INotifyCollectionChanged incc)
             {
                 incc.CollectionChanged += (s, args) =>

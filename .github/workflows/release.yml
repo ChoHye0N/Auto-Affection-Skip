@@ -98,3 +98,5 @@ jobs:
         with:
           files: AutoAffectionSkip-*-win-x64.zip
           generate_release_notes: true
+          # v1.5.0-beta처럼 하이픈이 붙은 태그는 프리릴리즈로 게시
+          prerelease: ${{ contains(github.ref_name, '-') }}

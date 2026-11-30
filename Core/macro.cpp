@@ -26,6 +26,8 @@ namespace {
         Mat mask;
     };
     unordered_map<string, TemplateEntry> g_templateCache;
+
+    Mat g_previousRegion; // GetRegionChange가 직전에 본 영역
 }
 
 // ROI 설정 (1920x1080 기준 좌표/크기)
@@ -59,6 +61,7 @@ int Initialize(int captureOption) {
     // 매크로를 새로 시작할 때 이전 실행에서 남은 캡처 캐시를 사용하지 않도록 초기화
     g_frameCache.timestamp = 0;
     g_frameCache.frame.release();
+    g_previousRegion.release();
 
     for (int i = 0; i < 1; i++) {
         g_hwnd = FindWindowW(L"UnityWndClass", winName[i].c_str());
@@ -166,33 +169,50 @@ static bool PrepareMatch(const char* templatePath, SearchContext& ctx, Mat& butt
     return true;
 }
 
+// 평균을 뺀 상관계수(TM_CCOEFF_NORMED)로 비교. 밝기만 비슷한 영역은 낮은 점수가 나옴
+static void MatchScores(const Mat& screen, const Mat& button, const Mat& mask, Mat& result) {
+    if (mask.empty()) {
+        matchTemplate(screen, button, result, TM_CCOEFF_NORMED);
+    }
+    else {
+        matchTemplate(screen, button, result, TM_CCOEFF_NORMED, mask);
+    }
+
+    // 단색 영역에서는 분산이 0이라 NaN/inf 또는 범위를 벗어난 값이 나오므로 일치하지 않음으로 처리
+    patchNaNs(result, 0.0);
+    result.setTo(0.0, result > 1.0 + 1e-5);
+    result.setTo(0.0, result < -1.0 - 1e-5);
+}
+
 // 단일 객체 검출 (객체 정보 반환)
 extern "C" __declspec(dllexport)
 ButtonInfo FindImage(const char* templatePath, double threshold) {
     ButtonInfo info = { 0, 0, false, 0.0 };
-    SearchContext ctx;
-    Mat button, mask, result;
 
-    if (!PrepareMatch(templatePath, ctx, button, mask)) return info;
+    // C++ 예외가 C# 쪽으로 넘어가면 프로그램이 종료되므로 여기서 막음
+    try {
+        SearchContext ctx;
+        Mat button, mask, result;
 
-    if (!mask.empty()) {
-        matchTemplate(ctx.screen, button, result, TM_CCORR_NORMED, mask);
+        if (!PrepareMatch(templatePath, ctx, button, mask)) return info;
+
+        MatchScores(ctx.screen, button, mask, result);
+
+        double maxVal;
+        Point maxLoc;
+
+        minMaxLoc(result, nullptr, &maxVal, nullptr, &maxLoc);
+
+        info.score = maxVal;
+        if (maxVal >= threshold) {
+            info.isFound = true;
+            // ROI 오프셋을 더해서 전체 화면(1920x1080) 기준 좌표로 복원 후 실제 창 크기로 스케일
+            info.x = (int)((maxLoc.x + ctx.roiOffsetX + button.cols / 2.0) * ctx.scaleX);
+            info.y = (int)((maxLoc.y + ctx.roiOffsetY + button.rows / 2.0) * ctx.scaleY);
+        }
     }
-    else {
-        matchTemplate(ctx.screen, button, result, TM_CCOEFF_NORMED);
-    }
-
-    double maxVal;
-    Point maxLoc;
-
-    minMaxLoc(result, nullptr, &maxVal, nullptr, &maxLoc);
-
-    info.score = maxVal;
-    if (maxVal >= threshold) {
-        info.isFound = true;
-        // ROI 오프셋을 더해서 전체 화면(1920x1080) 기준 좌표로 복원 후 실제 창 크기로 스케일
-        info.x = (int)((maxLoc.x + ctx.roiOffsetX + button.cols / 2.0) * ctx.scaleX);
-        info.y = (int)((maxLoc.y + ctx.roiOffsetY + button.rows / 2.0) * ctx.scaleY);
+    catch (const std::exception& e) {
+        OutputDebugStringA(e.what());
     }
 
     return info;
@@ -201,36 +221,70 @@ ButtonInfo FindImage(const char* templatePath, double threshold) {
 // 복수 객체 검출 (객체 개수 반환)
 extern "C" __declspec(dllexport)
 int FindMultiImage(const char* templatePath, double threshold, ButtonInfo* outResults, int maxCount) {
-    SearchContext ctx;
-    Mat button, mask, result;
-
-    if (!PrepareMatch(templatePath, ctx, button, mask)) return 0;
-
-    matchTemplate(ctx.screen, button, result, TM_CCORR_NORMED, mask);
-
     int count = 0;
-    while (count < maxCount) {
-        double maxVal;
-        Point maxLoc;
 
-        minMaxLoc(result, nullptr, &maxVal, nullptr, &maxLoc);
+    try {
+        SearchContext ctx;
+        Mat button, mask, result;
 
-        if (maxVal < threshold) break;
+        if (!PrepareMatch(templatePath, ctx, button, mask)) return 0;
 
-        outResults[count] = {
-            (int)((maxLoc.x + ctx.roiOffsetX + button.cols / 2.0) * ctx.scaleX),
-            (int)((maxLoc.y + ctx.roiOffsetY + button.rows / 2.0) * ctx.scaleY),
-            true, maxVal
-        };
+        MatchScores(ctx.screen, button, mask, result);
 
-        count++;
+        while (count < maxCount) {
+            double maxVal;
+            Point maxLoc;
 
-        // 검출 영역 제외
-        Rect ignoreRect(maxLoc.x - 5, maxLoc.y - 5, button.cols + 10, button.rows + 10);
-        rectangle(result, ignoreRect & Rect(0, 0, result.cols, result.rows), Scalar(0), -1);
+            minMaxLoc(result, nullptr, &maxVal, nullptr, &maxLoc);
+
+            if (maxVal < threshold) break;
+
+            outResults[count] = {
+                (int)((maxLoc.x + ctx.roiOffsetX + button.cols / 2.0) * ctx.scaleX),
+                (int)((maxLoc.y + ctx.roiOffsetY + button.rows / 2.0) * ctx.scaleY),
+                true, maxVal
+            };
+
+            count++;
+
+            // 이번 검출과 겹치는 위치를 상하좌우 모두 제외
+            Rect ignoreRect(maxLoc.x - button.cols + 1, maxLoc.y - button.rows + 1,
+                            button.cols * 2 - 1, button.rows * 2 - 1);
+            result(ignoreRect & Rect(0, 0, result.cols, result.rows)).setTo(-1.0);
+        }
+    }
+    catch (const std::exception& e) {
+        OutputDebugStringA(e.what());
     }
 
     return count;
+}
+
+// 지정 영역(1920x1080 기준)이 직전 호출 이후 얼마나 바뀌었는지 반환 (픽셀 평균 차이, 0이면 동일)
+// 채팅창에 말풍선이 계속 도착하는지 확인하는 용도
+extern "C" __declspec(dllexport)
+double GetRegionChange(int x, int y, int width, int height) {
+    try {
+        SearchContext ctx = PrepareSearch();
+        if (ctx.screen.empty()) return 0.0;
+
+        // ROI가 설정돼 있지 않은 상태에서 전체 화면 기준으로 자름
+        Rect area = Rect(x, y, width, height) & Rect(0, 0, ctx.screen.cols, ctx.screen.rows);
+        if (area.width <= 0 || area.height <= 0) return 0.0;
+
+        Mat current = ctx.screen(area).clone();
+        double change = 0.0;
+        if (g_previousRegion.size() == current.size() && g_previousRegion.type() == current.type()) {
+            change = norm(current, g_previousRegion, NORM_L1) / (static_cast<double>(current.total()) * current.channels());
+        }
+        g_previousRegion = current;
+
+        return change;
+    }
+    catch (const std::exception& e) {
+        OutputDebugStringA(e.what());
+        return 0.0;
+    }
 }
 
 // 마우스 클릭 (Win32)

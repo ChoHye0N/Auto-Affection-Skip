@@ -43,6 +43,7 @@ extern "C" {
     __declspec(dllexport) void SetROI(int x, int y, int width, int height);
     __declspec(dllexport) void ClearROI();
     __declspec(dllexport) bool IsROIEnabled();
+    __declspec(dllexport) double GetRegionChange(int x, int y, int width, int height);
 
 #ifdef __cplusplus
 }

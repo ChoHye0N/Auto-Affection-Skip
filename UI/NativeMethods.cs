@@ -16,10 +16,19 @@ namespace UI
         public static extern int FindMultiImage(string templatePath, double threshold, [In, Out] ButtonInfo[] results, int maxCount);
 
         [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
-        public static extern void MouseClick(int x, int y);
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool MouseClick(int x, int y);
 
         [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
-        public static extern void KeyPressScan(ushort scan);
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool KeyPressScan(ushort scan);
+
+        [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool IsGameForeground();
+
+        [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ActivateGame();
 
         [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetROI(int x, int y, int width, int height);

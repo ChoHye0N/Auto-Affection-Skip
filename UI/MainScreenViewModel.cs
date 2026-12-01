@@ -131,7 +131,10 @@ namespace UI
         private void Click(ButtonInfo target)
         {
             WriteLog($"마우스 클릭: ({target.x}, {target.y})");
-            NativeMethods.MouseClick(target.x, target.y);
+            if (!NativeMethods.MouseClick(target.x, target.y))
+            {
+                WriteLog("게임 창이 맨 앞이 아니거나 가려져 있어 클릭을 보내지 않음", LogLevel.Warning);
+            }
         }
 
         private void PressKey(ushort scan)
@@ -144,7 +147,10 @@ namespace UI
                 _ => $"0x{scan:X2}"
             };
             WriteLog($"키 입력: {key}");
-            NativeMethods.KeyPressScan(scan);
+            if (!NativeMethods.KeyPressScan(scan))
+            {
+                WriteLog("게임 창이 맨 앞이 아니어서 키 입력을 보내지 않음", LogLevel.Warning);
+            }
         }
 
         public async Task StartMacroAsync()
@@ -153,6 +159,9 @@ namespace UI
 
             IsRunning = true;
             _cts = new CancellationTokenSource();
+
+            // '시작'을 누른 지금만 게임을 앞으로 가져올 수 있음 (UI 스레드에서 호출)
+            if (NativeMethods.Initialize(_settings.CaptureOption) != -1) NativeMethods.ActivateGame();
             _screen = GameScreen.Unknown;
             var elapsed = Stopwatch.StartNew();
 
@@ -227,6 +236,9 @@ namespace UI
             var clock = Stopwatch.StartNew();
             var lastUnknownLog = TimeSpan.Zero;
             IReadOnlyList<ButtonInfo> noMessages = Array.Empty<ButtonInfo>();
+            bool paused = false;
+            bool recognized = false;   // 시작 후 한 번이라도 화면을 인식했는지
+            bool hinted = false;
 
             while (true)
             {
@@ -234,8 +246,39 @@ namespace UI
                 token.ThrowIfCancellationRequested();
                 await Task.Delay(TickMs, token);
 
+                // 게임이 맨 앞이 아니면 아무것도 하지 않고 대기. 기다린 시간은 제한 시간에 포함하지 않음
+                if (!NativeMethods.IsGameForeground())
+                {
+                    if (NativeMethods.GetGameClientSize() == null)
+                    {
+                        throw new InvalidOperationException("게임 창이 닫힘");
+                    }
+                    if (!paused)
+                    {
+                        paused = true;
+                        clock.Stop();
+                        ReportProgress("게임 창이 맨 앞이 아니라서 대기 중. 게임 창을 눌러주세요", LogLevel.Warning);
+                    }
+                    continue;
+                }
+                if (paused)
+                {
+                    paused = false;
+                    clock.Start();
+                    ReportProgress("게임 창 확인, 이어서 진행");
+                    await Task.Delay(AfterActionMs, token);
+                    continue;
+                }
+
                 // 1. 지금 화면 확인
                 var detection = ScreenDetector.Detect(Find);
+                recognized |= detection.Screen != GameScreen.Unknown;
+                if (!recognized && !hinted && clock.Elapsed > TimeSpan.FromSeconds(UnknownLogSeconds))
+                {
+                    hinted = true;
+                    ReportProgress("화면을 인식하지 못함. 메인화면의 메뉴가 숨겨져 있다면 게임 화면을 한 번 눌러주세요", LogLevel.Warning);
+                }
+
                 var unread = detection.Screen == GameScreen.MessageList ? FindUnreadBoxes() : noMessages;
 
                 if (detection.Screen != _screen)

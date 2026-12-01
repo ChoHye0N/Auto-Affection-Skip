@@ -38,8 +38,10 @@ extern "C" {
     __declspec(dllexport) int Initialize(int captureOption);
     __declspec(dllexport) ButtonInfo FindImage(const char* templatePath, double threshold);
     __declspec(dllexport) int FindMultiImage(const char* templatePath, double threshold, ButtonInfo* outResults, int maxCount);
-    __declspec(dllexport) void MouseClick(int x, int y);
-    __declspec(dllexport) void KeyPressScan(WORD scan);
+    __declspec(dllexport) bool MouseClick(int x, int y);
+    __declspec(dllexport) bool KeyPressScan(WORD scan);
+    __declspec(dllexport) bool IsGameForeground();
+    __declspec(dllexport) void ActivateGame();
     __declspec(dllexport) void SetROI(int x, int y, int width, int height);
     __declspec(dllexport) void ClearROI();
     __declspec(dllexport) bool IsROIEnabled();

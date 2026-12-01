@@ -287,13 +287,30 @@ double GetRegionChange(int x, int y, int width, int height) {
     }
 }
 
-// 마우스 클릭 (Win32)
+// 게임 창이 맨 앞(입력을 받는 창)인지 확인
 extern "C" __declspec(dllexport)
-void MouseClick(int x, int y) {
+bool IsGameForeground() {
+    return g_hwnd && GetForegroundWindow() == g_hwnd;
+}
+
+// 게임 창을 앞으로 가져옴. Windows는 방금 입력을 받은 프로그램만 허용하므로 '시작'을 누른 직후에 호출
+extern "C" __declspec(dllexport)
+void ActivateGame() {
     if (!g_hwnd) return;
+    if (IsIconic(g_hwnd)) ShowWindow(g_hwnd, SW_RESTORE);
+    SetForegroundWindow(g_hwnd);
+}
+
+// 마우스 클릭 (Win32). 입력은 맨 앞 창으로 가므로 게임이 아니면 보내지 않음
+extern "C" __declspec(dllexport)
+bool MouseClick(int x, int y) {
+    if (!IsGameForeground()) return false;
 
     POINT pt = { x, y };
     ClientToScreen(g_hwnd, &pt);
+
+    // 알림 등 다른 창이 클릭할 지점을 가리고 있으면 보내지 않음
+    if (GetAncestor(WindowFromPoint(pt), GA_ROOT) != g_hwnd) return false;
 
     double sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
     INPUT in[3] = {};
@@ -308,12 +325,14 @@ void MouseClick(int x, int y) {
 
     in[2].mi.dwFlags = MOUSEEVENTF_LEFTUP;
 
-    SendInput(3, in, sizeof(INPUT));
+    return SendInput(3, in, sizeof(INPUT)) == 3;
 }
 
 // 키 입력 (Win32)
 extern "C" __declspec(dllexport)
-void KeyPressScan(WORD scan) {
+bool KeyPressScan(WORD scan) {
+    if (!IsGameForeground()) return false;
+
     INPUT in[2] = {};
 
     in[0].type = in[1].type = INPUT_KEYBOARD;
@@ -322,5 +341,5 @@ void KeyPressScan(WORD scan) {
 
     in[1].ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP;
 
-    SendInput(2, in, sizeof(INPUT));
+    return SendInput(2, in, sizeof(INPUT)) == 2;
 }

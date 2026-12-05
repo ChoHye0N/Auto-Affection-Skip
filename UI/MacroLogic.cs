@@ -26,15 +26,15 @@ namespace UI
 
         private const int StableTicks = 2;          // 전환 중인 화면에 반응하지 않도록 연속으로 확인
         private const int EmptyTicks = 3;           // 안 읽은 메시지가 없다고 판단하기까지의 확인 횟수
-        private const int MaxRepeat = 8;            // 같은 화면에서 같은 행동을 반복할 수 있는 횟수
+        // 렉이나 통신 지연으로 입력이 반영되지 않을 수 있어, 화면이 그대로일 때만 같은 행동을 다시 함
+        private const int MaxRepeat = 5;
         private static readonly TimeSpan CompareInterval = TimeSpan.FromSeconds(3);   // 채팅창을 비교하는 간격
-        private static readonly TimeSpan TypingTimeout = TimeSpan.FromSeconds(90);
+        private static readonly TimeSpan ChatTimeout = TimeSpan.FromSeconds(180);    // 대화창이 계속 바뀌어도 이 시간이 지나면 다음 대화로
         private static readonly TimeSpan UnknownTimeout = TimeSpan.FromSeconds(90);
 
         private GameScreen _screen = GameScreen.Unknown;
         private int _stable;
         private TimeSpan? _unknownSince;
-        private TimeSpan? _typingSince;
 
         private GameScreen _actedScreen = GameScreen.Unknown;
         private int _repeat;
@@ -48,6 +48,9 @@ namespace UI
 
         private bool _awaitingChat;                 // 대화를 연 뒤 답장/스토리를 기다리는 중
         private TimeSpan? _comparedAt;              // 비교 기준이 되는 채팅창 이미지를 저장한 시각
+        private TimeSpan _chatSince;                // 대화를 연 시각
+        private ButtonInfo? _openedRow;             // 방금 누른 대화. 대화창이 바뀌지 않으면 클릭이 반영되지 않은 것
+        private int _rowTries;
 
         public MacroAction Next(GameScreen screen, ButtonInfo target, IReadOnlyList<ButtonInfo> unread, TimeSpan now,
             Func<bool>? chatChanged = null)
@@ -69,21 +72,10 @@ namespace UI
             }
             _unknownSince = null;
 
-            if (screen is GameScreen.ChatTyping or GameScreen.ChatReply or GameScreen.ChatStoryButton or GameScreen.StoryPopup)
+            if (screen is GameScreen.ChatReply or GameScreen.ChatStoryButton or GameScreen.StoryPopup)
             {
                 _progressed = true;
             }
-
-            // 입력 중이면 대화가 진행 중이므로 행동하지 않고 기다림
-            if (screen == GameScreen.ChatTyping)
-            {
-                Touch();
-                _typingSince ??= now;
-                return now - _typingSince > TypingTimeout
-                    ? new(ActionKind.Fail, Warning: $"{TypingTimeout.TotalSeconds:F0}초 동안 입력 중 표시가 사라지지 않음")
-                    : new(ActionKind.Wait);
-            }
-            _typingSince = null;
 
             if (_stable < StableTicks) return new(ActionKind.Wait);
             if (screen != _actedScreen) _repeat = 0;
@@ -137,6 +129,7 @@ namespace UI
 
             if (_closing > 0) return Close();
 
+            string? warning = null;
             if (_awaitingChat)
             {
                 // 이전 채팅창 이미지와 지금 이미지가 같으면 더 진행할 대화가 없는 것
@@ -145,10 +138,30 @@ namespace UI
                 bool first = _comparedAt == null;
                 bool changed = chatChanged?.Invoke() ?? false;   // 호출할 때마다 지금 이미지를 다음 비교 기준으로 저장
                 _comparedAt = now;
-                if (changed && !first) _progressed = true;
-                if (first || changed) return new(ActionKind.Wait);
 
-                _awaitingChat = false;
+                // 대화를 누른 뒤 대화창이 전혀 바뀌지 않았으면 클릭이 반영되지 않은 것. 같은 대화를 다시 누름
+                if (_openedRow is { } row && !changed)
+                {
+                    if (++_rowTries < MaxRepeat)
+                    {
+                        _stable = 0;
+                        return new(ActionKind.Click, "대화가 열리지 않아 다시 클릭", Target: row);
+                    }
+                    _openedRow = null;
+                    _awaitingChat = false;
+                    warning = $"대화를 {MaxRepeat}번 눌렀지만 열리지 않아 다음 대화로";
+                }
+                else
+                {
+                    _openedRow = null;
+                    if (changed && !first) _progressed = true;
+
+                    bool timedOut = now - _chatSince > ChatTimeout;
+                    if ((first || changed) && !timedOut) return new(ActionKind.Wait);
+
+                    _awaitingChat = false;
+                    if (timedOut) warning = $"대화가 {ChatTimeout.TotalSeconds:F0}초 넘게 끝나지 않아 다음 대화로";
+                }
             }
 
             string? progress = null;
@@ -157,8 +170,8 @@ namespace UI
                 if (unread.Count == 0)
                 {
                     return ++_emptyCount < EmptyTicks
-                        ? new(ActionKind.Wait)
-                        : new(ActionKind.Finish, "읽을 메시지 없음, 모모톡 종료 후 매크로 종료", KeyEsc);
+                        ? new(ActionKind.Wait, Warning: warning)
+                        : new(ActionKind.Finish, "읽을 메시지 없음, 모모톡 종료 후 매크로 종료", KeyEsc, Warning: warning);
                 }
 
                 foreach (var message in unread.OrderBy(m => m.y)) _messages.Enqueue(message);
@@ -171,13 +184,22 @@ namespace UI
             {
                 _stable = 0;
                 Touch();
-                return new(ActionKind.Click, progress == null ? "대화 열기" : $"{progress}, 대화 열기", Target: _messages.Dequeue());
+                var target = _messages.Dequeue();
+
+                // 누르기 전 대화창을 비교 기준으로 저장해 두고, 다음 비교에서 바뀌었는지로 클릭 반영 여부를 확인
+                chatChanged?.Invoke();
+                _comparedAt = now;
+                _chatSince = now;
+                _openedRow = target;
+                _rowTries = 0;
+
+                return new(ActionKind.Click, progress == null ? "대화 열기" : $"{progress}, 대화 열기", Target: target, Warning: warning);
             }
 
             // 한 바퀴 동안 아무 진행이 없었다면 다시 열어도 같으므로 종료
             if (!_progressed)
             {
-                return new(ActionKind.Finish, "남은 대화를 진행할 수 없어 모모톡 종료 후 매크로 종료", KeyEsc);
+                return new(ActionKind.Finish, "남은 대화를 진행할 수 없어 모모톡 종료 후 매크로 종료", KeyEsc, Warning: warning);
             }
 
             return Close();
@@ -196,6 +218,7 @@ namespace UI
         {
             _awaitingChat = true;
             _comparedAt = null;
+            _openedRow = null;   // 대화 화면이 보였으면 클릭은 반영된 것
         }
 
         private MacroAction Act(MacroAction action)

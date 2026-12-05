@@ -64,7 +64,6 @@ namespace UI
             GameScreen.Lobby => "메인화면",
             GameScreen.MomotalkOtherTab => "모모톡",
             GameScreen.MessageList => "메시지 목록",
-            GameScreen.ChatTyping => "입력 대기",
             GameScreen.ChatReply or GameScreen.ChatStoryButton => "대화",
             GameScreen.StoryPopup => "스토리 입장",
             GameScreen.Story => "스토리",
@@ -109,6 +108,13 @@ namespace UI
             {
                 NativeMethods.ClearROI();
             }
+        }
+
+        // 1920x1080 기준 좌표를 실제 게임 창 좌표로 변환
+        private static ButtonInfo ToClient(int x, int y)
+        {
+            var (width, height) = NativeMethods.GetGameClientSize() ?? (1920, 1080);
+            return new ButtonInfo { x = x * width / 1920, y = y * height / 1080, found = true, score = 1.0 };
         }
 
         private List<ButtonInfo> FindUnreadBoxes()
@@ -223,7 +229,7 @@ namespace UI
             ReportProgress("게임 창 확인");
             string capture = _settings.CaptureOption == 0 ? "BitBlt" : "PrintWindow";
             string resolution = NativeMethods.GetGameClientSize() is { } size ? $"{size.Width}x{size.Height}" : "확인 불가";
-            WriteLog($"게임 해상도: {resolution}, 캡처 방식: {capture}");
+            WriteLog($"게임 해상도: {resolution}, 캡처 방식: {capture}, 배율: 게임 모니터 {NativeMethods.GetGameDpi() * 100 / 96}% / 시스템 {NativeMethods.GetSystemDpi() * 100 / 96}%");
             WriteLog($"버전: {typeof(MainScreenViewModel).Assembly.GetName().Version}, OS: {Environment.OSVersion.VersionString}");
 
             var missing = _images.Where(p => !File.Exists(p.Value)).Select(p => p.Key).ToList();
@@ -271,7 +277,7 @@ namespace UI
                 }
 
                 // 1. 지금 화면 확인
-                var detection = ScreenDetector.Detect(Find);
+                var detection = ScreenDetector.Detect(Find, ToClient);
                 recognized |= detection.Screen != GameScreen.Unknown;
                 if (!recognized && !hinted && clock.Elapsed > TimeSpan.FromSeconds(UnknownLogSeconds))
                 {
@@ -302,7 +308,7 @@ namespace UI
 
                 // 2. 행동 하나 결정 후 실행
                 var action = logic.Next(detection.Screen, detection.Match, unread, clock.Elapsed,
-                    () => NativeMethods.GetRegionChange(1030, 220, 690, 720) > ChatChangeLevel);
+                    () => NativeMethods.GetRegionChange(ScreenDetector.ChatX, ScreenDetector.ChatY, ScreenDetector.ChatWidth, ScreenDetector.ChatHeight) > ChatChangeLevel);
                 token.ThrowIfCancellationRequested();
 
                 if (action.Warning != null) ReportProgress(action.Warning, LogLevel.Warning);

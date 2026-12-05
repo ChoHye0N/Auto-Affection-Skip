@@ -43,25 +43,20 @@ namespace UI
         [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
         public static extern double GetRegionChange(int x, int y, int width, int height);
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RECT
-        {
-            public int Left, Top, Right, Bottom;
-        }
+        [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl, EntryPoint = "GetGameClientSize")]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool GetGameClientSizeNative(out int width, out int height);
 
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern IntPtr FindWindowW(string className, string windowName);
+        [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int GetGameDpi();
 
         [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+        private static extern uint GetDpiForSystem();
 
-        // 로그 기록용 게임 화면 크기 (Core의 Initialize와 같은 창을 찾음)
+        // 게임 화면의 실제 픽셀 크기 (Initialize 이후). UI 프로세스의 배율 환산 없이 Core에서 읽음
         public static (int Width, int Height)? GetGameClientSize()
-        {
-            var hWnd = FindWindowW("UnityWndClass", "Blue Archive");
-            if (hWnd == IntPtr.Zero || !GetClientRect(hWnd, out var rect)) return null;
-            return (rect.Right, rect.Bottom);
-        }
+            => GetGameClientSizeNative(out int width, out int height) ? (width, height) : null;
+
+        public static int GetSystemDpi() => (int)GetDpiForSystem();
     }
 }

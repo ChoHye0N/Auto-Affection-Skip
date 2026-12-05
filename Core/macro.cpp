@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include "macro.h"
+#include "dpiScope.h"
 #include <string>
 #include <unordered_map>
 
@@ -74,6 +75,7 @@ int Initialize(int captureOption) {
 // 캡처 후 1920x1080으로 리사이즈 및 스케일 정보 반환
 // ROI가 설정되어 있으면 해당 영역만 잘라서 반환하고, 오프셋을 ctx에 저장
 SearchContext PrepareSearch() {
+    DpiAwareScope dpi;
     SearchContext ctx = { Mat(), 1.0, 1.0, 0, 0 };
 
     DWORD now = GetTickCount();
@@ -296,14 +298,33 @@ bool IsGameForeground() {
 // 게임 창을 앞으로 가져옴. Windows는 방금 입력을 받은 프로그램만 허용하므로 '시작'을 누른 직후에 호출
 extern "C" __declspec(dllexport)
 void ActivateGame() {
+    DpiAwareScope dpi;
     if (!g_hwnd) return;
     if (IsIconic(g_hwnd)) ShowWindow(g_hwnd, SW_RESTORE);
     SetForegroundWindow(g_hwnd);
 }
 
+// 게임 화면(클라이언트 영역)의 실제 픽셀 크기
+extern "C" __declspec(dllexport)
+bool GetGameClientSize(int* width, int* height) {
+    DpiAwareScope dpi;
+    RECT rc{};
+    if (!g_hwnd || !IsWindow(g_hwnd) || !GetClientRect(g_hwnd, &rc)) return false;
+    *width = rc.right - rc.left;
+    *height = rc.bottom - rc.top;
+    return true;
+}
+
+// 게임 창이 있는 모니터의 DPI (96 = 100%)
+extern "C" __declspec(dllexport)
+int GetGameDpi() {
+    return g_hwnd ? static_cast<int>(GetDpiForWindow(g_hwnd)) : 0;
+}
+
 // 마우스 클릭 (Win32). 입력은 맨 앞 창으로 가므로 게임이 아니면 보내지 않음
 extern "C" __declspec(dllexport)
 bool MouseClick(int x, int y) {
+    DpiAwareScope dpi;
     if (!IsGameForeground()) return false;
 
     POINT pt = { x, y };
@@ -312,13 +333,15 @@ bool MouseClick(int x, int y) {
     // 알림 등 다른 창이 클릭할 지점을 가리고 있으면 보내지 않음
     if (GetAncestor(WindowFromPoint(pt), GA_ROOT) != g_hwnd) return false;
 
-    double sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
+    // 절대 좌표는 모든 모니터를 합친 가상 화면 기준 (게임이 주 모니터가 아니어도 맞는 위치)
+    double vx = GetSystemMetrics(SM_XVIRTUALSCREEN), vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    double vw = GetSystemMetrics(SM_CXVIRTUALSCREEN), vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
     INPUT in[3] = {};
 
     in[0].type = INPUT_MOUSE;
-    in[0].mi.dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE;
-    in[0].mi.dx = (long)(pt.x * 65535.0 / (sw - 1));
-    in[0].mi.dy = (long)(pt.y * 65535.0 / (sh - 1));
+    in[0].mi.dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
+    in[0].mi.dx = (long)((pt.x - vx) * 65535.0 / (vw - 1));
+    in[0].mi.dy = (long)((pt.y - vy) * 65535.0 / (vh - 1));
 
     in[1].type = in[2].type = INPUT_MOUSE;
     in[1].mi.dwFlags = MOUSEEVENTF_LEFTDOWN;

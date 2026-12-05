@@ -42,6 +42,8 @@ extern "C" {
     __declspec(dllexport) bool KeyPressScan(WORD scan);
     __declspec(dllexport) bool IsGameForeground();
     __declspec(dllexport) void ActivateGame();
+    __declspec(dllexport) bool GetGameClientSize(int* width, int* height);
+    __declspec(dllexport) int GetGameDpi();
     __declspec(dllexport) void SetROI(int x, int y, int width, int height);
     __declspec(dllexport) void ClearROI();
     __declspec(dllexport) bool IsROIEnabled();

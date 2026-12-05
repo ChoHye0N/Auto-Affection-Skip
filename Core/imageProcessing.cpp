@@ -1,5 +1,6 @@
 ﻿#include "pch.h"
 #include "imageProcessing.h"
+#include "dpiScope.h"
 
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "user32.lib")
@@ -54,6 +55,7 @@ void ReleaseCaptureResources() {
 }
 
 Mat CaptureGameWindow(HWND hwnd, int captureOption) {
+    DpiAwareScope dpi;
     RECT windowRect, clientRect;
     GetWindowRect(hwnd, &windowRect);
     GetClientRect(hwnd, &clientRect);

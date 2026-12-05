@@ -9,7 +9,7 @@ BOOL APIENTRY DllMain( HMODULE hModule,
     switch (ul_reason_for_call)
     {
     case DLL_PROCESS_ATTACH:
-        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        // 프로세스 DPI 설정은 UI가 먼저 정하므로 여기서 바꿀 수 없음. 각 함수에서 DpiAwareScope 사용
         break;
     case DLL_THREAD_ATTACH:
     case DLL_THREAD_DETACH:

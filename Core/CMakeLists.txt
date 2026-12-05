@@ -45,6 +45,7 @@ add_library(${PRJ_NAME} SHARED
     dllmain.cpp
     imageProcessing.cpp
     macro.cpp
+    dpiScope.h
     framework.h
     imageProcessing.h
     macro.h

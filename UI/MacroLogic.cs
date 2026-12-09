@@ -28,7 +28,7 @@ namespace UI
         private const int EmptyTicks = 3;           // 안 읽은 메시지가 없다고 판단하기까지의 확인 횟수
         // 렉이나 통신 지연으로 입력이 반영되지 않을 수 있어, 화면이 그대로일 때만 같은 행동을 다시 함
         private const int MaxRepeat = 5;
-        private static readonly TimeSpan CompareInterval = TimeSpan.FromSeconds(3);   // 채팅창을 비교하는 간격
+        private readonly TimeSpan _compareInterval;   // 채팅창을 비교하는 간격
         private static readonly TimeSpan ChatTimeout = TimeSpan.FromSeconds(180);    // 대화창이 계속 바뀌어도 이 시간이 지나면 다음 대화로
         private static readonly TimeSpan UnknownTimeout = TimeSpan.FromSeconds(90);
 
@@ -51,6 +51,11 @@ namespace UI
         private TimeSpan _chatSince;                // 대화를 연 시각
         private ButtonInfo? _openedRow;             // 방금 누른 대화. 대화창이 바뀌지 않으면 클릭이 반영되지 않은 것
         private int _rowTries;
+
+        public MacroLogic(TimeSpan? compareInterval = null)
+        {
+            _compareInterval = compareInterval ?? TimeSpan.FromSeconds(3);
+        }
 
         public MacroAction Next(GameScreen screen, ButtonInfo target, IReadOnlyList<ButtonInfo> unread, TimeSpan now,
             Func<bool>? chatChanged = null)
@@ -133,7 +138,7 @@ namespace UI
             if (_awaitingChat)
             {
                 // 이전 채팅창 이미지와 지금 이미지가 같으면 더 진행할 대화가 없는 것
-                if (_comparedAt is { } at && now - at < CompareInterval) return new(ActionKind.Wait);
+                if (_comparedAt is { } at && now - at < _compareInterval) return new(ActionKind.Wait);
 
                 bool first = _comparedAt == null;
                 bool changed = chatChanged?.Invoke() ?? false;   // 호출할 때마다 지금 이미지를 다음 비교 기준으로 저장

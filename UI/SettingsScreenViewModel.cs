@@ -20,6 +20,20 @@ namespace UI
             set { _selectedCaptureOption = value; OnPropertyChanged(); }
         }
 
+        private int _tickMs;
+        public int TickMs
+        {
+            get => _tickMs;
+            set { _tickMs = value; OnPropertyChanged(); }
+        }
+
+        private int _chatCheckMs;
+        public int ChatCheckMs
+        {
+            get => _chatCheckMs;
+            set { _chatCheckMs = value; OnPropertyChanged(); }
+        }
+
         // 프로필 사진은 저장을 눌러야 적용되므로, 그 전까지는 미리보기와 선택 내용만 보관
         private string? _pendingImagePath;
         private bool _pendingImageReset;
@@ -40,6 +54,8 @@ namespace UI
         public SettingsScreenViewModel(AppSettings current)
         {
             _selectedCaptureOption = current.CaptureOption;
+            _tickMs = Math.Clamp(current.TickMs, AppSettings.MinTickMs, AppSettings.MaxTickMs);
+            _chatCheckMs = Math.Clamp(current.ChatCheckMs, AppSettings.MinChatCheckMs, AppSettings.MaxChatCheckMs);
 
             SelectImageCommand = new RelayCommand(_ => SelectImage());
             ResetImageCommand = new RelayCommand(_ => ResetImage());
@@ -79,7 +95,10 @@ namespace UI
         // 선택값만 기본값으로 되돌림 (저장 버튼을 눌러야 반영됨)
         private void ResetDefaults()
         {
-            SelectedCaptureOption = new AppSettings().CaptureOption;
+            var defaults = new AppSettings();
+            SelectedCaptureOption = defaults.CaptureOption;
+            TickMs = defaults.TickMs;
+            ChatCheckMs = defaults.ChatCheckMs;
             ResetImage();
         }
 
@@ -99,7 +118,7 @@ namespace UI
                 return;
             }
 
-            var settings = new AppSettings { CaptureOption = SelectedCaptureOption };
+            var settings = new AppSettings { CaptureOption = SelectedCaptureOption, TickMs = TickMs, ChatCheckMs = ChatCheckMs };
 
             settings.Save();
             Saved?.Invoke(this, settings);

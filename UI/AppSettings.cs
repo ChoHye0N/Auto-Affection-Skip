@@ -6,7 +6,14 @@ namespace UI
     // 사용자가 설정 창에서 조절 가능한 매크로 옵션
     public class AppSettings
     {
+        public const int DefaultTickMs = 500;
+        public const int DefaultChatCheckMs = 3000;
+        public const int MinTickMs = 100, MaxTickMs = 2000;
+        public const int MinChatCheckMs = 500, MaxChatCheckMs = 6000;
+
         public int CaptureOption { get; set; } = 0; // 0: BitBlt, 1: PrintWindow
+        public int TickMs { get; set; } = DefaultTickMs;             // 화면을 확인하는 간격. 화면 인식부터 입력까지의 시간에 영향
+        public int ChatCheckMs { get; set; } = DefaultChatCheckMs;   // 대화창이 멈췄는지 확인하는 간격. 대화가 끝난 뒤 다음 대화로 넘어가는 시간에 영향
 
         private static readonly string SettingsDir =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AutoAffectionSkip");

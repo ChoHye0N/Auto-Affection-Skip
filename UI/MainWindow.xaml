@@ -76,6 +76,14 @@
         </Style>
 
         <!-- 강조 버튼 -->
+        <!-- 설정 화면의 구역 제목 -->
+        <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+            <Setter Property="Margin" Value="0,14,0,10"/>
+        </Style>
+
         <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource ChoiceButtonStyle}">
             <Setter Property="Background" Value="{StaticResource Accent}"/>
             <Setter Property="BorderBrush" Value="#D9677F"/>
@@ -323,17 +331,54 @@
                     <TextBlock Text="설정" Style="{StaticResource PageTitleStyle}"/>
                 </Border>
 
-                <ScrollViewer Grid.Row="1" Margin="16" VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <ComboBox SelectedIndex="{Binding SelectedCaptureOption}"
-                                  HorizontalAlignment="Stretch"
-                                  ui:ControlHelper.Header="화면 캡처 방식"
-                                  ui:ControlHelper.Description="화면이 검게 캡처되면 전환해보세요">
+                <ScrollViewer Grid.Row="1" Margin="16,16,4,16" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer.Resources>
+                        <!-- 슬라이더 색을 앱 색으로 -->
+                        <SolidColorBrush x:Key="SliderThumbBackground" Color="#F2819A"/>
+                        <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#F2819A"/>
+                        <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#D96A84"/>
+                        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#F2819A"/>
+                        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#F2819A"/>
+                        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#D96A84"/>
+                    </ScrollViewer.Resources>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="동작" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10"/>
+
+                        <Grid>
+                            <TextBlock Text="화면 확인 간격" Foreground="{StaticResource Ink}" FontSize="14"/>
+                            <TextBlock Text="{Binding TickMs, StringFormat={}{0} ms}" HorizontalAlignment="Right"
+                                       Foreground="{StaticResource Accent}" FontSize="14" FontWeight="SemiBold"/>
+                        </Grid>
+                        <Slider Value="{Binding TickMs}" Minimum="100" Maximum="2000" TickFrequency="50"
+                                IsSnapToTickEnabled="True" SmallChange="50" LargeChange="100" Margin="0,4,0,0"/>
+                        <TextBlock Text="줄이면 화면을 인식한 뒤 더 빨리 입력합니다 (기본 500)"
+                                   Foreground="{StaticResource SubInk}" FontSize="12" TextWrapping="Wrap"/>
+
+                        <Grid Margin="0,16,0,0">
+                            <TextBlock Text="대화 종료 확인 간격" Foreground="{StaticResource Ink}" FontSize="14"/>
+                            <TextBlock Text="{Binding ChatCheckMs, StringFormat={}{0} ms}" HorizontalAlignment="Right"
+                                       Foreground="{StaticResource Accent}" FontSize="14" FontWeight="SemiBold"/>
+                        </Grid>
+                        <Slider Value="{Binding ChatCheckMs}" Minimum="500" Maximum="6000" TickFrequency="100"
+                                IsSnapToTickEnabled="True" SmallChange="100" LargeChange="500" Margin="0,4,0,0"/>
+                        <TextBlock Text="줄이면 다음 대화로 빨리 넘어가지만, 학생의 답이 늦으면 건너뛸 수 있습니다 (기본 3000)"
+                                   Foreground="{StaticResource SubInk}" FontSize="12" TextWrapping="Wrap"/>
+
+                        <Border Height="1" Background="{StaticResource Line}" Margin="0,24,0,0"/>
+                        <TextBlock Text="화면" Style="{StaticResource SectionTitleStyle}"/>
+
+                        <TextBlock Text="화면 캡처 방식" Foreground="{StaticResource Ink}" FontSize="14" Margin="0,0,0,4"/>
+                        <ComboBox SelectedIndex="{Binding SelectedCaptureOption}" HorizontalAlignment="Left" Width="180">
                             <ComboBoxItem Content="BitBlt (기본)"/>
                             <ComboBoxItem Content="PrintWindow"/>
                         </ComboBox>
+                        <TextBlock Text="화면이 검게 캡처되면 전환해보세요"
+                                   Foreground="{StaticResource SubInk}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
 
-                        <TextBlock Text="프로필 사진" Margin="0,24,0,4" Foreground="{StaticResource Ink}" FontSize="14"/>
+                        <Border Height="1" Background="{StaticResource Line}" Margin="0,24,0,0"/>
+                        <TextBlock Text="프로필" Style="{StaticResource SectionTitleStyle}"/>
+
+                        <TextBlock Text="프로필 사진" Margin="0,0,0,4" Foreground="{StaticResource Ink}" FontSize="14"/>
                         <TextBlock Text="진행 상황 말풍선 옆에 표시됩니다. 저장을 누르면 적용됩니다."
                                    Foreground="{StaticResource SubInk}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
                         <Grid>

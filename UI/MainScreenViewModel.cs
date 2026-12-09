@@ -10,7 +10,6 @@ namespace UI
 {
     public class MainScreenViewModel : INotifyPropertyChanged
     {
-        private const int TickMs = 500;             // 화면을 확인하는 간격
         private const int AfterActionMs = 1000;     // 입력 후 화면 전환을 기다리는 시간
         private const int UnknownLogSeconds = 10;   // 화면을 인식하지 못할 때 기록하는 간격
         private const double ChatChangeLevel = 0.5; // 채팅창 이미지가 이 이상 다르면 대화가 진행 중
@@ -238,7 +237,10 @@ namespace UI
                 WriteLog($"템플릿 이미지 없음: {string.Join(", ", missing)}", LogLevel.Error);
             }
 
-            var logic = new MacroLogic();
+            int tickMs = Math.Clamp(_settings.TickMs, AppSettings.MinTickMs, AppSettings.MaxTickMs);
+            int chatCheckMs = Math.Clamp(_settings.ChatCheckMs, AppSettings.MinChatCheckMs, AppSettings.MaxChatCheckMs);
+            WriteLog($"화면 확인 간격: {tickMs}ms, 대화 종료 확인 간격: {chatCheckMs}ms");
+            var logic = new MacroLogic(TimeSpan.FromMilliseconds(chatCheckMs));
             var clock = Stopwatch.StartNew();
             var lastUnknownLog = TimeSpan.Zero;
             IReadOnlyList<ButtonInfo> noMessages = Array.Empty<ButtonInfo>();
@@ -250,7 +252,7 @@ namespace UI
             {
                 // 즉시 취소 확인
                 token.ThrowIfCancellationRequested();
-                await Task.Delay(TickMs, token);
+                await Task.Delay(tickMs, token);
 
                 // 게임이 맨 앞이 아니면 아무것도 하지 않고 대기. 기다린 시간은 제한 시간에 포함하지 않음
                 if (!NativeMethods.IsGameForeground())

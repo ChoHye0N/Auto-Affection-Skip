@@ -41,6 +41,10 @@ namespace UI
 
         public static readonly TemplateSpec Pyroxene = new("pyroxene", 0, 330, 1920, 430, 0.65);           // 보상 띠 전체. 보상 개수에 따라 카드 위치가 달라짐
 
+        // 진단 로그에 점수를 남길 템플릿 (화면 판정에 쓰는 것 전부)
+        public static readonly TemplateSpec[] All =
+            { MomotalkIcon, MomotalkLogo, ListTitle, UnreadBox, Reply, ChatStory, StoryEnter, Menu, Ok, Pyroxene };
+
         // 위에 겹쳐 뜨는 화면부터 확인
         // point: 1920x1080 기준 좌표를 실제 창 좌표로 바꿔 주는 함수 (없으면 그대로 사용)
         public static Detection Detect(Func<TemplateSpec, ButtonInfo> find, Func<int, int, ButtonInfo>? point = null)

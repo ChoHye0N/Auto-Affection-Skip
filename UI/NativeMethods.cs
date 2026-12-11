@@ -50,6 +50,18 @@ namespace UI
         [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
         public static extern int GetGameDpi();
 
+        [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool GetCaptureInfo(out int width, out int height, out double meanValue, out double maxValue);
+
+        [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool SaveCaptureImage(string path);
+
+        // 1: HDR 켜짐, 0: 꺼짐, -1: 확인 불가
+        [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int IsGameOnHdrDisplay();
+
         [DllImport("user32.dll")]
         private static extern uint GetDpiForSystem();
 

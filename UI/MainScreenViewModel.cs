@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Input;
@@ -93,6 +94,45 @@ namespace UI
                 target.Add(entry);
                 if (target.Count > maxCount) target.RemoveAt(0);
             }));
+        }
+
+        private static string AppVersion =>
+            typeof(MainScreenViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+            ?? typeof(MainScreenViewModel).Assembly.GetName().Version?.ToString() ?? "알 수 없음";
+
+        private static readonly string DiagnosticImagePath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AutoAffectionSkip", "diagnostic_capture.png");
+
+        // 화면을 인식하지 못할 때 원인을 가리기 위한 정보: 캡처 상태, 템플릿별 점수, 캡처 이미지
+        private void WriteDiagnostics()
+        {
+            if (NativeMethods.GetCaptureInfo(out int width, out int height, out double meanValue, out double maxValue))
+            {
+                WriteLog($"진단: 캡처 {width}x{height}, 평균 밝기 {meanValue:F1}, 최대 밝기 {maxValue:F0}");
+                if (maxValue < 8)
+                {
+                    ReportProgress("게임 화면이 검은색으로 캡처됩니다. 설정에서 화면 캡처 방식을 바꿔 보세요", LogLevel.Error);
+                }
+            }
+            else
+            {
+                ReportProgress("게임 화면을 캡처하지 못했습니다", LogLevel.Error);
+            }
+
+            WriteLog("진단: 점수(현재/기준) " +
+                string.Join(", ", ScreenDetector.All.Select(spec => $"{spec.Name} {Find(spec).score:F3}/{spec.Threshold:F2}")));
+
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(DiagnosticImagePath)!);
+                WriteLog(NativeMethods.SaveCaptureImage(DiagnosticImagePath)
+                    ? $"진단: 캡처 이미지 저장 {DiagnosticImagePath}"
+                    : "진단: 캡처 이미지를 저장하지 못함", LogLevel.Warning);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                WriteLog($"진단: 캡처 이미지 폴더를 만들지 못함 ({ex.Message})", LogLevel.Warning);
+            }
         }
 
         // 템플릿에 정해진 영역 안에서만 검색
@@ -229,7 +269,20 @@ namespace UI
             string capture = _settings.CaptureOption == 0 ? "BitBlt" : "PrintWindow";
             string resolution = NativeMethods.GetGameClientSize() is { } size ? $"{size.Width}x{size.Height}" : "확인 불가";
             WriteLog($"게임 해상도: {resolution}, 캡처 방식: {capture}, 배율: 게임 모니터 {NativeMethods.GetGameDpi() * 100 / 96}% / 시스템 {NativeMethods.GetSystemDpi() * 100 / 96}%");
-            WriteLog($"버전: {typeof(MainScreenViewModel).Assembly.GetName().Version}, OS: {Environment.OSVersion.VersionString}");
+            WriteLog($"버전: {AppVersion}, OS: {Environment.OSVersion.VersionString}");
+            switch (NativeMethods.IsGameOnHdrDisplay())
+            {
+                case 1:
+                    WriteLog("HDR: 켜짐", LogLevel.Warning);
+                    ReportProgress("게임 모니터의 HDR이 켜져 있어 화면을 인식하지 못할 수 있습니다. 문제가 있으면 Windows 디스플레이 설정에서 HDR을 꺼주세요", LogLevel.Warning);
+                    break;
+                case 0:
+                    WriteLog("HDR: 꺼짐");
+                    break;
+                default:
+                    WriteLog("HDR: 확인 불가");
+                    break;
+            }
 
             var missing = _images.Where(p => !File.Exists(p.Value)).Select(p => p.Key).ToList();
             if (missing.Count > 0)
@@ -285,6 +338,7 @@ namespace UI
                 {
                     hinted = true;
                     ReportProgress("화면을 인식하지 못함. 메인화면의 메뉴가 숨겨져 있다면 게임 화면을 한 번 눌러주세요", LogLevel.Warning);
+                    WriteDiagnostics();
                 }
 
                 var unread = detection.Screen == GameScreen.MessageList ? FindUnreadBoxes() : noMessages;
@@ -328,6 +382,7 @@ namespace UI
                         if (action.Key != 0) PressKey(action.Key);
                         return;
                     case ActionKind.Fail:
+                        if (detection.Screen == GameScreen.Unknown) WriteDiagnostics();
                         ReportProgress("진행할 수 없어 매크로 중단", LogLevel.Error);
                         return;
                     default:

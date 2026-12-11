@@ -40,12 +40,17 @@ jobs:
           dotnet-version: "8.0.x"
 
       - name: Publish UI (self-contained, single file, win-x64)
-        run: >
-          dotnet publish UI/UI.csproj
-          -c Release -p:Platform=x64
-          -r win-x64 --self-contained true
-          -p:PublishSingleFile=true -p:PublishReadyToRun=true
-          -o publish
+        shell: pwsh
+        # 태그(v1.5.3, v1.5.3-beta)를 프로그램 버전으로 넣어 로그에 실제 릴리즈 버전이 찍히게 함
+        run: |
+          $parts = '${{ github.ref_name }}'.TrimStart('v').Split('-', 2)
+          $suffix = if ($parts.Count -gt 1) { "-p:VersionSuffix=$($parts[1])" } else { "" }
+          dotnet publish UI/UI.csproj `
+            -c Release -p:Platform=x64 `
+            -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:PublishReadyToRun=true `
+            -p:VersionPrefix=$($parts[0]) $suffix `
+            -o publish
 
       - name: Copy native dependencies into publish output
         shell: pwsh

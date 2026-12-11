@@ -1,8 +1,11 @@
 ﻿#include "pch.h"
 #include "macro.h"
 #include "dpiScope.h"
+#include <cstdio>
+#include <cwchar>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 using namespace std;
 using namespace cv;
@@ -319,6 +322,100 @@ bool GetGameClientSize(int* width, int* height) {
 extern "C" __declspec(dllexport)
 int GetGameDpi() {
     return g_hwnd ? static_cast<int>(GetDpiForWindow(g_hwnd)) : 0;
+}
+
+// ---------------- 진단 (화면을 인식하지 못할 때 원인을 가리기 위한 정보) ----------------
+
+// 지금 캡처한 원본 화면의 크기와 밝기. 최대 밝기가 매우 낮으면 캡처가 검은 화면으로 나오는 것
+extern "C" __declspec(dllexport)
+bool GetCaptureInfo(int* width, int* height, double* meanValue, double* maxValue) {
+    try {
+        if (!g_hwnd) return false;
+        Mat captured = CaptureGameWindow(g_hwnd, g_captureOption);
+        if (captured.empty()) return false;
+
+        Mat gray;
+        cvtColor(captured, gray, COLOR_BGR2GRAY);
+        double maxVal = 0;
+        minMaxLoc(gray, nullptr, &maxVal);
+
+        *width = captured.cols;
+        *height = captured.rows;
+        *meanValue = mean(gray)[0];
+        *maxValue = maxVal;
+        return true;
+    }
+    catch (const std::exception& e) {
+        OutputDebugStringA(e.what());
+        return false;
+    }
+}
+
+// 지금 캡처한 원본 화면을 PNG로 저장 (경로에 한글이 있어도 되도록 직접 기록)
+extern "C" __declspec(dllexport)
+bool SaveCaptureImage(const wchar_t* path) {
+    try {
+        if (!g_hwnd || !path) return false;
+        Mat captured = CaptureGameWindow(g_hwnd, g_captureOption);
+        if (captured.empty()) return false;
+
+        vector<uchar> bytes;
+        if (!imencode(".png", captured, bytes)) return false;
+
+        FILE* file = _wfopen(path, L"wb");
+        if (!file) return false;
+        size_t written = fwrite(bytes.data(), 1, bytes.size(), file);
+        fclose(file);
+        return written == bytes.size();
+    }
+    catch (const std::exception& e) {
+        OutputDebugStringA(e.what());
+        return false;
+    }
+}
+
+// 게임 창이 있는 모니터의 HDR 사용 여부 (1: 켜짐, 0: 꺼짐, -1: 확인 불가). HDR이면 캡처 색이 달라짐
+extern "C" __declspec(dllexport)
+int IsGameOnHdrDisplay() {
+    if (!g_hwnd) return -1;
+
+    MONITORINFOEXW monitor{};
+    monitor.cbSize = sizeof(monitor);
+    HMONITOR handle = MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST);
+    if (!handle || !GetMonitorInfoW(handle, &monitor)) return -1;
+
+    // 모니터 연결이 바뀌면 두 호출 사이에 개수가 달라질 수 있어 몇 번 다시 시도
+    vector<DISPLAYCONFIG_PATH_INFO> paths;
+    vector<DISPLAYCONFIG_MODE_INFO> modes;
+    LONG status = ERROR_INSUFFICIENT_BUFFER;
+    for (int attempt = 0; attempt < 3 && status == ERROR_INSUFFICIENT_BUFFER; ++attempt) {
+        UINT32 pathCount = 0, modeCount = 0;
+        if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS) return -1;
+        paths.resize(pathCount);
+        modes.resize(modeCount);
+        status = QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr);
+        paths.resize(pathCount);
+    }
+    if (status != ERROR_SUCCESS) return -1;
+
+    for (const auto& displayPath : paths) {
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+        source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+        source.header.size = sizeof(source);
+        source.header.adapterId = displayPath.sourceInfo.adapterId;
+        source.header.id = displayPath.sourceInfo.id;
+        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS) continue;
+        if (wcscmp(source.viewGdiDeviceName, monitor.szDevice) != 0) continue;
+
+        DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO color{};
+        color.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
+        color.header.size = sizeof(color);
+        color.header.adapterId = displayPath.targetInfo.adapterId;
+        color.header.id = displayPath.targetInfo.id;
+        if (DisplayConfigGetDeviceInfo(&color.header) != ERROR_SUCCESS) return -1;
+        return color.advancedColorEnabled ? 1 : 0;
+    }
+    return -1;
 }
 
 // 마우스 클릭 (Win32). 입력은 맨 앞 창으로 가므로 게임이 아니면 보내지 않음

@@ -12,6 +12,7 @@ namespace UI
     public class MainScreenViewModel : INotifyPropertyChanged
     {
         private const int AfterActionMs = 1000;     // 입력 후 화면 전환을 기다리는 시간
+        private const double AspectTolerance = 0.01; // 16:9로 보는 비율 오차 (1749x984 등 끌어서 만든 크기도 포함)
         private const int UnknownLogSeconds = 10;   // 화면을 인식하지 못할 때 기록하는 간격
         private const double ChatChangeLevel = 0.5; // 채팅창 이미지가 이 이상 다르면 대화가 진행 중
         private const int MaxProgressCount = 100;
@@ -132,6 +133,57 @@ namespace UI
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 WriteLog($"진단: 캡처 이미지 폴더를 만들지 못함 ({ex.Message})", LogLevel.Warning);
+            }
+        }
+
+        // 게임 창을 표준 크기로 맞추고 16:9인지 확인. 16:9가 아니면 인식할 수 없으므로 시작하지 않음
+        private async Task PrepareGameWindowAsync(CancellationToken token)
+        {
+            var before = NativeMethods.GetGameClientSize();
+            string old = before is { } b ? $"{b.Width}x{b.Height}" : "확인 불가";
+
+            if (_settings.FitWindow)
+            {
+                int result = NativeMethods.FitGameWindow();
+                switch (result)
+                {
+                    case 1:
+                    case 2:
+                        var target = result == 1 ? (Width: 1920, Height: 1080) : (Width: 1280, Height: 720);
+                        var size = before;
+                        for (int i = 0; i < 20 && size != target; i++)
+                        {
+                            await Task.Delay(100, token);
+                            size = NativeMethods.GetGameClientSize();
+                        }
+                        if (size == target)
+                        {
+                            WriteLog($"게임 창 크기 변경: {old} → {target.Width}x{target.Height}");
+                            await Task.Delay(AfterActionMs, token);   // 게임이 화면을 다시 배치할 때까지
+                        }
+                        else
+                        {
+                            WriteLog($"게임 창 크기를 {target.Width}x{target.Height}으로 바꾸지 못함 (현재 {old})", LogLevel.Warning);
+                        }
+                        break;
+                    case 3:
+                        WriteLog("전체화면이라 게임 창 크기를 바꾸지 않음");
+                        break;
+                    case -1:
+                        ReportProgress("게임 창 크기를 바꾸지 못했습니다. 게임이 관리자 권한으로 실행 중이면 이 프로그램도 관리자 권한으로 실행해 주세요", LogLevel.Warning);
+                        break;
+                }
+            }
+
+            if (NativeMethods.GetGameClientSize() is not { } current) return;
+            if (Math.Abs((double)current.Width / current.Height - 16.0 / 9.0) > AspectTolerance)
+            {
+                throw new InvalidOperationException(
+                    $"게임 화면이 16:9가 아닙니다 ({current.Width}x{current.Height}). 게임 설정에서 16:9 해상도의 창 모드를 선택해 주세요");
+            }
+            if (!_settings.FitWindow && current is not (1920, 1080) and not (1280, 720))
+            {
+                WriteLog($"게임 창이 {current.Width}x{current.Height}입니다. 1920x1080이나 1280x720에서 가장 잘 인식됩니다", LogLevel.Warning);
             }
         }
 
@@ -266,6 +318,7 @@ namespace UI
             }
 
             ReportProgress("게임 창 확인");
+            await PrepareGameWindowAsync(token);
             string capture = _settings.CaptureOption == 0 ? "BitBlt" : "PrintWindow";
             string resolution = NativeMethods.GetGameClientSize() is { } size ? $"{size.Width}x{size.Height}" : "확인 불가";
             WriteLog($"게임 해상도: {resolution}, 캡처 방식: {capture}, 배율: 게임 모니터 {NativeMethods.GetGameDpi() * 100 / 96}% / 시스템 {NativeMethods.GetSystemDpi() * 100 / 96}%");

@@ -2,6 +2,7 @@
 #include "macro.h"
 #include "dpiScope.h"
 #include "displayColor.h"
+#include "windowFit.h"
 #include <cstdio>
 #include <cwchar>
 #include <string>
@@ -317,6 +318,14 @@ bool GetGameClientSize(int* width, int* height) {
     *width = rc.right - rc.left;
     *height = rc.bottom - rc.top;
     return true;
+}
+
+// 게임 창을 표준 크기로 맞춤 (windowFit.h). 반환값은 WindowFitResult
+// 크기가 실제로 바뀌는 것은 게임이 처리한 뒤이므로 호출한 쪽에서 GetGameClientSize로 확인
+extern "C" __declspec(dllexport)
+int FitGameWindow() {
+    DpiAwareScope dpi;
+    return static_cast<int>(FitWindowToStandardSize(g_hwnd));
 }
 
 // 게임 창이 있는 모니터의 DPI (96 = 100%)

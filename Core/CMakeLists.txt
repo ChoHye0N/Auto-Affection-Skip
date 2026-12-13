@@ -50,7 +50,8 @@ add_library(${PRJ_NAME} SHARED
     framework.h
     imageProcessing.h
     macro.h
-    pch.h)
+    pch.h
+    windowFit.h)
 
 set_target_properties(${PRJ_NAME} PROPERTIES
     OUTPUT_NAME ${DLL_NAME}

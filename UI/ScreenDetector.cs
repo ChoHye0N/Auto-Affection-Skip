@@ -24,12 +24,6 @@ namespace UI
     {
         // 임계값은 TM_CCOEFF_NORMED 기준. 1323x744 화면 16장에서 있을 때 0.80 이상, 없을 때 0.50 이하였음
         public static readonly TemplateSpec MomotalkIcon = new("momotalk_icon_0", 140, 140, 130, 130, 0.75);
-        // 메인화면의 우편함(오른쪽 위)과 미션(왼쪽) 아이콘. 모모톡 아이콘 점수가 기준에 조금 못 미칠 때 메인화면인지 확인하는 보조 기준
-        // MABA의 템플릿(Steam 1920x1080 캡처를 1280x720으로 줄여 자른 것)을 1.5배로 키워 1920 기준으로 맞춤
-        public static readonly TemplateSpec LobbyMail = new("lobby_mail_icon", 1665, 0, 135, 105, 0.85);
-        public static readonly TemplateSpec LobbyMission = new("lobby_mission_icon", 21, 285, 105, 113, 0.85);
-        // 보조 기준이 모두 보일 때 모모톡 아이콘으로 인정하는 점수 (아이콘이 없을 때 0.50 이하였음)
-        public const double MomotalkIconFallback = 0.55;
         public static readonly TemplateSpec MomotalkLogo = new("momotalk_logo", 190, 140, 310, 80, 0.97);   // 보상 직전/직후의 어두운 로고(0.91~0.96)는 제외
         public static readonly TemplateSpec ListTitle = new("message_list_title", 330, 235, 260, 70, 0.85);   // 메시지 탭의 "안 읽은 메시지" 머리글
         public static readonly TemplateSpec UnreadBox = new("message_count_box", 930, 300, 90, 640, 0.85);
@@ -49,7 +43,7 @@ namespace UI
 
         // 진단 로그에 점수를 남길 템플릿 (화면 판정에 쓰는 것 전부)
         public static readonly TemplateSpec[] All =
-            { MomotalkIcon, LobbyMail, LobbyMission, MomotalkLogo, ListTitle, UnreadBox, Reply, ChatStory, StoryEnter, Menu, Ok, Pyroxene };
+            { MomotalkIcon, MomotalkLogo, ListTitle, UnreadBox, Reply, ChatStory, StoryEnter, Menu, Ok, Pyroxene };
 
         // 위에 겹쳐 뜨는 화면부터 확인
         // point: 1920x1080 기준 좌표를 실제 창 좌표로 바꿔 주는 함수 (없으면 그대로 사용)
@@ -77,14 +71,6 @@ namespace UI
             }
 
             if ((match = find(MomotalkIcon)).found) return new(GameScreen.Lobby, MomotalkIcon.Name, match);
-
-            // 모모톡 아이콘이 기준에 조금 못 미쳐도(창 크기, 그래픽 설정 차이) 메인화면의 다른 아이콘 두 개가 모두 보이면
-            // 메인화면으로 보고, 낮춘 기준으로 찾은 모모톡 아이콘 위치를 누름. 아이콘을 아예 찾지 못하면 누르지 않음
-            if (find(LobbyMail).found && find(LobbyMission).found &&
-                (match = find(MomotalkIcon with { Threshold = MomotalkIconFallback })).found)
-            {
-                return new(GameScreen.Lobby, $"{MomotalkIcon.Name}+보조", match);
-            }
 
             return new(GameScreen.Unknown, "", default);
         }

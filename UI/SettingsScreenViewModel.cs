@@ -20,13 +20,6 @@ namespace UI
             set { _selectedCaptureOption = value; OnPropertyChanged(); }
         }
 
-        private bool _fitWindow;
-        public bool FitWindow
-        {
-            get => _fitWindow;
-            set { _fitWindow = value; OnPropertyChanged(); }
-        }
-
         private int _tickMs;
         public int TickMs
         {
@@ -63,7 +56,6 @@ namespace UI
             _selectedCaptureOption = current.CaptureOption;
             _tickMs = Math.Clamp(current.TickMs, AppSettings.MinTickMs, AppSettings.MaxTickMs);
             _chatCheckMs = Math.Clamp(current.ChatCheckMs, AppSettings.MinChatCheckMs, AppSettings.MaxChatCheckMs);
-            _fitWindow = current.FitWindow;
 
             SelectImageCommand = new RelayCommand(_ => SelectImage());
             ResetImageCommand = new RelayCommand(_ => ResetImage());
@@ -107,7 +99,6 @@ namespace UI
             SelectedCaptureOption = defaults.CaptureOption;
             TickMs = defaults.TickMs;
             ChatCheckMs = defaults.ChatCheckMs;
-            FitWindow = defaults.FitWindow;
             ResetImage();
         }
 
@@ -127,7 +118,7 @@ namespace UI
                 return;
             }
 
-            var settings = new AppSettings { CaptureOption = SelectedCaptureOption, TickMs = TickMs, ChatCheckMs = ChatCheckMs, FitWindow = FitWindow };
+            var settings = new AppSettings { CaptureOption = SelectedCaptureOption, TickMs = TickMs, ChatCheckMs = ChatCheckMs };
 
             settings.Save();
             Saved?.Invoke(this, settings);

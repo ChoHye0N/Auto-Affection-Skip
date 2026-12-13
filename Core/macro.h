@@ -44,7 +44,6 @@ extern "C" {
     __declspec(dllexport) void ActivateGame();
     __declspec(dllexport) bool GetGameClientSize(int* width, int* height);
     __declspec(dllexport) int GetGameDpi();
-    __declspec(dllexport) int FitGameWindow();
     __declspec(dllexport) bool GetCaptureInfo(int* width, int* height, double* meanValue, double* maxValue);
     __declspec(dllexport) bool SaveCaptureImage(const wchar_t* path);
     __declspec(dllexport) int IsGameOnHdrDisplay();

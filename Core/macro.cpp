@@ -92,8 +92,8 @@ SearchContext PrepareSearch() {
         ctx.scaleY = g_frameCache.scaleY;
     }
     else {
-        RECT clientRect;
-        GetClientRect(g_hwnd, &clientRect);
+        RECT clientRect{};
+        if (!GetClientRect(g_hwnd, &clientRect)) return ctx;
 
         Mat captured = CaptureGameWindow(g_hwnd, g_captureOption);
         if (captured.empty()) return ctx;

@@ -56,9 +56,9 @@ void ReleaseCaptureResources() {
 
 Mat CaptureGameWindow(HWND hwnd, int captureOption) {
     DpiAwareScope dpi;
-    RECT windowRect, clientRect;
-    GetWindowRect(hwnd, &windowRect);
-    GetClientRect(hwnd, &clientRect);
+    // 창이 닫히는 중이면 좌표를 읽지 못하므로, 쓰레기 값으로 화면의 엉뚱한 곳을 캡처하지 않도록 실패 처리
+    RECT windowRect{}, clientRect{};
+    if (!GetWindowRect(hwnd, &windowRect) || !GetClientRect(hwnd, &clientRect)) return Mat();
 
     int width = windowRect.right - windowRect.left;
     int height = windowRect.bottom - windowRect.top;

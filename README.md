@@ -8,7 +8,7 @@
 
 <br>
 <div>
-    <img alt="C++" src="https://img.shields.io/badge/C%2B%2B-14-orange?logo=Cplusplus">
+    <img alt="C++" src="https://img.shields.io/badge/C%2B%2B-17-orange?logo=Cplusplus">
     <img alt="opencv" src="https://img.shields.io/badge/OpenCV-4.12.0-%235C3EE8?logo=opencv">
     <img alt="platform" src="https://img.shields.io/badge/platform-Windows-blueviolet">
     <br>

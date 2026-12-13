@@ -58,7 +58,7 @@ namespace UI
         [return: MarshalAs(UnmanagedType.I1)]
         public static extern bool SaveCaptureImage(string path);
 
-        // 1: HDR 켜짐, 0: 꺼짐, -1: 확인 불가
+        // 1: HDR 켜짐, 0: 꺼짐, 2: HDR은 꺼져 있고 색 자동 관리 등 다른 고급 색이 켜짐, -1: 확인 불가
         [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
         public static extern int IsGameOnHdrDisplay();
 

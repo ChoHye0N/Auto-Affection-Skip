@@ -279,6 +279,10 @@ namespace UI
                 case 0:
                     WriteLog("HDR: 꺼짐");
                     break;
+                case 2:
+                    // 색 자동 관리 등은 HDR이 아니라 캡처 색이 거의 같으므로 안내하지 않음
+                    WriteLog("HDR: 꺼짐 (색 자동 관리 등 고급 색 켜짐)");
+                    break;
                 default:
                     WriteLog("HDR: 확인 불가");
                     break;

@@ -111,8 +111,8 @@ namespace UI
             ResetImage();
         }
 
-        private static void ShowWarning(string message)
-            => MessageBox.Show(message, "프로필 사진", MessageBoxButton.OK, MessageBoxImage.Warning);
+        private static void ShowWarning(string message, string caption = "프로필 사진")
+            => MessageBox.Show(message, caption, MessageBoxButton.OK, MessageBoxImage.Warning);
 
         private void Save()
         {
@@ -129,7 +129,15 @@ namespace UI
 
             var settings = new AppSettings { CaptureOption = SelectedCaptureOption, TickMs = TickMs, ChatCheckMs = ChatCheckMs, FitWindow = FitWindow };
 
-            settings.Save();
+            // 파일에 쓰지 못해도(읽기 전용, 다른 프로그램이 사용 중 등) 고른 값은 이번 실행에 적용
+            try
+            {
+                settings.Save();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ShowWarning($"설정 파일을 저장하지 못해 이번 실행에만 적용됩니다.\n{ex.Message}", "설정");
+            }
             Saved?.Invoke(this, settings);
         }
 

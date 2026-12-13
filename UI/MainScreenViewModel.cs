@@ -254,9 +254,6 @@ namespace UI
 
             IsRunning = true;
             _cts = new CancellationTokenSource();
-
-            // '시작'을 누른 지금만 게임을 앞으로 가져올 수 있음 (UI 스레드에서 호출)
-            if (NativeMethods.Initialize(_settings.CaptureOption) != -1) NativeMethods.ActivateGame();
             _screen = GameScreen.Unknown;
             var elapsed = Stopwatch.StartNew();
 
@@ -264,12 +261,21 @@ namespace UI
 
             try
             {
+                // '시작'을 누른 지금만 게임을 앞으로 가져올 수 있음 (UI 스레드에서 호출)
+                // Core를 처음 부르는 곳이라 DLL을 불러오지 못하면 여기서 예외가 나므로 try 안에서 호출
+                if (NativeMethods.Initialize(_settings.CaptureOption) != -1) NativeMethods.ActivateGame();
+
                 // Task.Run 내부를 비동기(async)로 변경하여 Task.Delay 사용 가능하게 함
                 await Task.Run(async () => await RunMacroLoopAsync(_cts.Token), _cts.Token);
             }
             catch (OperationCanceledException)
             {
                 ReportProgress("매크로 중지", isUser: true);
+            }
+            catch (DllNotFoundException ex)
+            {
+                ReportProgress("AasCore.dll이나 OpenCV DLL을 불러오지 못했습니다. 압축을 푼 파일을 모두 같은 폴더에 두었는지 확인해 주세요", LogLevel.Error);
+                WriteLog(ex.ToString(), LogLevel.Error);
             }
             catch (Exception ex)
             {

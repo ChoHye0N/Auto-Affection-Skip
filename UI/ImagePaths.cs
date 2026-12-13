@@ -12,7 +12,7 @@ namespace UI
                 "message_list_title.png", "message_reply_logo_0.png",
                 "message_story_enter_btn.png", "momotalk_icon_0.png",
                 "momotalk_logo.png", "ok_btn.png", "pyroxene.png", "skip_btn.png",
-                "story_enter_btn.png"
+                "story_enter_btn.png", "lobby_mail_icon.png", "lobby_mission_icon.png"
             };
 
             return imageFiles.ToDictionary(

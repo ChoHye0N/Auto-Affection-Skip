@@ -50,6 +50,10 @@ namespace UI
         [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
         public static extern int GetGameDpi();
 
+        // 게임 창을 1280x720으로 맞춤. 0: 이미 1280x720, 1: 바꾸는 중, 2: 전체화면이라 그대로, -1: 실패
+        [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int FitGameWindow();
+
         [DllImport(dllPath, CallingConvention = CallingConvention.Cdecl)]
         [return: MarshalAs(UnmanagedType.I1)]
         public static extern bool GetCaptureInfo(out int width, out int height, out double meanValue, out double maxValue);

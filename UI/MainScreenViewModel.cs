@@ -81,16 +81,16 @@ namespace UI
         private void ReportProgress(string message, LogLevel level = LogLevel.Info, bool isUser = false)
         {
             var entry = new LogEntry(level, StepName, message) { IsUser = isUser };
-            Append(Progress, entry, MaxProgressCount);
+            Append(Progress, entry, MaxProgressCount, markGroupStart: true);
             Append(Logs, entry, MaxLogCount);
         }
 
-        private static void Append(ObservableCollection<LogEntry> target, LogEntry entry, int maxCount)
+        private static void Append(ObservableCollection<LogEntry> target, LogEntry entry, int maxCount, bool markGroupStart = false)
         {
             Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
             {
-                // 직전 말풍선이 없거나 사용자의 것이면 새 묶음 시작
-                if (target.Count == 0 || target[^1].IsUser) entry.IsGroupStart = true;
+                // 직전 말풍선이 없거나 사용자의 것이면 새 묶음 시작. 같은 항목이 로그에도 들어가므로 홈 화면 목록으로만 판단
+                if (markGroupStart && (target.Count == 0 || target[^1].IsUser)) entry.IsGroupStart = true;
 
                 target.Add(entry);
                 if (target.Count > maxCount) target.RemoveAt(0);
@@ -161,7 +161,8 @@ namespace UI
                         }
                         else
                         {
-                            WriteLog($"게임 창 크기를 1280x720으로 바꾸지 못함 (현재 {old})", LogLevel.Warning);
+                            string after = size is { } s ? $"{s.Width}x{s.Height}" : "확인 불가";
+                            WriteLog($"게임 창 크기를 1280x720으로 바꾸지 못함 (변경 전 {old}, 현재 {after})", LogLevel.Warning);
                         }
                         break;
                     case 2:

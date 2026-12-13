@@ -28,7 +28,7 @@ jobs:
         run: git -C "$env:VCPKG_INSTALLATION_ROOT" fetch --quiet origin
 
       - name: Configure Core (CMake + vcpkg)
-        run: cmake -S Core -B Core/build -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+        run: cmake -S Core -B Core/build -A x64 -DAAS_WARNINGS_AS_ERRORS=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
 
       - name: Build Core (Release)
         run: cmake --build Core/build --config Release
